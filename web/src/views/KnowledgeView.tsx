@@ -17,6 +17,7 @@ import { api, KBDocument, TreeNode, UserInfo } from '../api/client';
 import { CodeEditor } from '../components/CodeEditor';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { ModalDialog } from '../components/ModalDialog';
+import { hasUnsavedChanges } from '../utils/editorState';
 
 interface KnowledgeViewProps {
   user: UserInfo | null;
@@ -140,8 +141,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
       .catch((e) => notify(`读取文档失败: ${(e as Error).message}`));
   }, [selectedPath, refreshSignal, user?.id, notify]);
 
+  const dirty = hasUnsavedChanges({ content, savedContent });
+
   const handleSave = async () => {
-    if (!doc || !canEdit || saving) return;
+    if (!doc || !canEdit || saving || !dirty) return;
     setSaving(true);
     try {
       const res = await api.upsertDocument(doc.path, content, `docs: update ${doc.path}`);
@@ -293,8 +296,6 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
     });
   };
 
-  const dirty = content !== savedContent;
-
   return (
     <div style={{ display: 'contents' }}>
       <aside className="sidebar">
@@ -417,7 +418,14 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                     <button type="button" className="btn btn-danger" onClick={() => setDeleteOpen(true)}>
                       <Trash2 size={14} /> 删除
                     </button>
-                    <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void handleSave()}>
+                    <button
+                      type="button"
+                      className={dirty || saving ? 'btn btn-primary' : 'btn'}
+                      data-dirty={dirty ? 'true' : 'false'}
+                      disabled={!dirty || saving}
+                      title={dirty ? '保存并提交到 Git (Ctrl/Cmd+S)' : '当前没有未保存的修改'}
+                      onClick={() => void handleSave()}
+                    >
                       <Save size={14} /> {saving ? '保存中...' : '保存并提交'}
                     </button>
                   </>

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildSkillFileTree } from '../components/SkillFileTree';
 import { buildDefaultDocPath, deriveKnowledgeFolder } from '../views/KnowledgeView';
+import { hasUnsavedChanges } from '../utils/editorState';
 
 describe('Knowledge Base Web IDE config & tree builder', () => {
   it('declares light dark color-scheme meta and FOUC prevention script in index.html', () => {
@@ -42,5 +43,35 @@ describe('Knowledge Base Web IDE config & tree builder', () => {
     expect(buildDefaultDocPath('guides')).toBe('guides/my-doc.md');
     expect(buildDefaultDocPath('arch/cache', 'redis.md')).toBe('arch/cache/redis.md');
     expect(buildDefaultDocPath('', 'top.md')).toBe('top.md');
+  });
+
+  it('tracks unsaved editor changes accurately across CRLF, edits, executable toggles, and binaries', () => {
+    expect(hasUnsavedChanges({ content: 'hello\nworld', savedContent: 'hello\nworld' })).toBe(false);
+    expect(hasUnsavedChanges({ content: 'hello\nworld', savedContent: 'hello\r\nworld' })).toBe(false);
+    expect(hasUnsavedChanges({ content: 'hello\nworld!', savedContent: 'hello\nworld' })).toBe(true);
+    expect(hasUnsavedChanges({ content: 'hello\nworld', savedContent: 'hello\nworld' })).toBe(false);
+    expect(
+      hasUnsavedChanges({
+        content: '#!/bin/sh\necho ok',
+        savedContent: '#!/bin/sh\necho ok',
+        executable: true,
+        savedExecutable: false,
+      }),
+    ).toBe(true);
+    expect(
+      hasUnsavedChanges({
+        content: '#!/bin/sh\necho ok',
+        savedContent: '#!/bin/sh\necho ok',
+        executable: true,
+        savedExecutable: undefined,
+      }),
+    ).toBe(true);
+    expect(
+      hasUnsavedChanges({
+        content: 'changed',
+        savedContent: 'orig',
+        isBinary: true,
+      }),
+    ).toBe(false);
   });
 });

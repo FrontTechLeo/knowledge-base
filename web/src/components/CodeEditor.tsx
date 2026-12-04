@@ -9,6 +9,7 @@ import { python } from '@codemirror/lang-python';
 import { json } from '@codemirror/lang-json';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
+import { normalizeLineEndings } from '../utils/editorState';
 
 interface CodeEditorProps {
   value: string;
@@ -73,6 +74,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   const onChangeRef = useRef(onChange);
   const onSaveRef = useRef(onSave);
   const onUploadRef = useRef(onUploadFile);
+  const isSyncingPropRef = useRef(false);
 
   onChangeRef.current = onChange;
   onSaveRef.current = onSave;
@@ -159,7 +161,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           },
         ]),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
+          if (update.docChanged && !isSyncingPropRef.current) {
             onChangeRef.current?.(update.state.doc.toString());
           }
         }),
@@ -202,10 +204,15 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     const view = viewRef.current;
     if (!view) return;
     const current = view.state.doc.toString();
-    if (value !== current) {
-      view.dispatch({
-        changes: { from: 0, to: current.length, insert: value },
-      });
+    if (normalizeLineEndings(value) !== current) {
+      isSyncingPropRef.current = true;
+      try {
+        view.dispatch({
+          changes: { from: 0, to: current.length, insert: value },
+        });
+      } finally {
+        isSyncingPropRef.current = false;
+      }
     }
   }, [value]);
 

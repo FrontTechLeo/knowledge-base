@@ -22,6 +22,7 @@ import { CodeEditor } from '../components/CodeEditor';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { ModalDialog } from '../components/ModalDialog';
 import { SkillFileTree } from '../components/SkillFileTree';
+import { hasUnsavedChanges } from '../utils/editorState';
 
 interface SkillsViewProps {
   user: UserInfo | null;
@@ -49,6 +50,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   const [content, setContent] = useState<string>('');
   const [savedContent, setSavedContent] = useState<string>('');
   const [executable, setExecutable] = useState<boolean>(false);
+  const [savedExecutable, setSavedExecutable] = useState<boolean>(false);
   const [warnings, setWarnings] = useState<LintWarning[]>([]);
   const [showPreview, setShowPreview] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
@@ -123,7 +125,9 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
       const txt = fRes.file.content || '';
       setContent(txt);
       setSavedContent(txt);
-      setExecutable(fRes.file.executable);
+      const isExec = Boolean(fRes.file.executable);
+      setExecutable(isExec);
+      setSavedExecutable(isExec);
     } catch (e) {
       notify(`加载 Skill 文件失败: ${(e as Error).message}`);
     }
@@ -145,14 +149,24 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
       const txt = res.file.content || '';
       setContent(txt);
       setSavedContent(txt);
-      setExecutable(res.file.executable);
+      const isExec = Boolean(res.file.executable);
+      setExecutable(isExec);
+      setSavedExecutable(isExec);
     } catch (e) {
       notify(`读取文件失败: ${(e as Error).message}`);
     }
   };
 
+  const dirty = hasUnsavedChanges({
+    content,
+    savedContent,
+    executable,
+    savedExecutable,
+    isBinary: !!activeFileMeta?.is_binary,
+  });
+
   const handleSave = async () => {
-    if (!selectedSkill || !canEdit || saving || activeFileMeta?.is_binary) return;
+    if (!selectedSkill || !canEdit || saving || activeFileMeta?.is_binary || !dirty) return;
     setSaving(true);
     try {
       const res = await api.upsertSkillFile(selectedSkill.slug, {
@@ -163,6 +177,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
         commit_message: `chore(skill): update ${selectedSkill.slug}/${activeRelPath}`,
       });
       setSavedContent(content);
+      setSavedExecutable(executable);
       setWarnings(res.lint_warnings || []);
       notify(`已保存并提交 ${selectedSkill.slug}/${activeRelPath} (${res.commit_sha.slice(0, 8)})`);
       await loadSkills();
@@ -320,7 +335,6 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
 
   const personalSkills = skills.filter((s) => s.scope === 'personal');
   const externalSkills = skills.filter((s) => s.scope === 'external');
-  const dirty = !activeFileMeta?.is_binary && content !== savedContent;
   const isMarkdownFile = activeRelPath.toLowerCase().endsWith('.md');
 
   return (
@@ -469,7 +483,14 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                       <Trash2 size={14} /> 删除
                     </button>
                     {!activeFileMeta?.is_binary && (
-                      <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void handleSave()}>
+                      <button
+                        type="button"
+                        className={dirty || saving ? 'btn btn-primary' : 'btn'}
+                        data-dirty={dirty ? 'true' : 'false'}
+                        disabled={!dirty || saving}
+                        title={dirty ? '保存并提交到 Git (Ctrl/Cmd+S)' : '当前没有未保存的修改'}
+                        onClick={() => void handleSave()}
+                      >
                         <Save size={14} /> {saving ? '保存中...' : '保存并提交'}
                       </button>
                     )}
