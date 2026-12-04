@@ -77,7 +77,7 @@ services:
       BACKEND_HOST: kb-gateway
       BACKEND_PORT: 18180
     ports:
-      - "127.0.0.1:${KB_WEB_PORT:-3800}:80"
+      - "${KB_WEB_PORT:-3800}:80"
     networks:
       - deploy_default
     healthcheck:
