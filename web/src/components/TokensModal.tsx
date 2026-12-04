@@ -68,7 +68,7 @@ export const TokensModal: React.FC<TokensModalProps> = ({ open, onClose, user, n
     <ModalDialog open={open} onClose={onClose} title="个人访问 Token (PAT)" wide>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-          用于本地 <code>kb-sync --token</code> 或 Codex / Antigravity / DeepSeek Harness 访问团队私有文档与 Skill。公开资源无需 Token。
+          用于本地 <code>kb-sync --token</code> 或 Codex / Antigravity / DeepSeek Harness 读取并维护团队私有知识库与 Skill。公开资源无需 Token。
         </div>
 
         <form
@@ -93,7 +93,7 @@ export const TokensModal: React.FC<TokensModalProps> = ({ open, onClose, user, n
               onChange={(e) => setScopes(e.target.value as 'read' | 'read_write')}
             >
               <option value="read">read（仅拉取与检索）</option>
-              {user?.role !== 'viewer' && <option value="read_write">read_write（含 MCP kb_upsert 回写）</option>}
+              {user?.role !== 'viewer' && <option value="read_write">read_write（支持知识库与 Skill 全量 MCP 读写维护）</option>}
             </select>
           </div>
           <div>

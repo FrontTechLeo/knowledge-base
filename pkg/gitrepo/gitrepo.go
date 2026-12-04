@@ -110,7 +110,7 @@ summary: 详解 Remote MCP 与 kb-sync CLI 的分工、一键安装方式、公�
 
 | 通道 | 协议 / 工具 | 适用内容 | 鉴权策略 |
 | --- | --- | --- | --- |
-| **在线知识检索与回写** | **Remote MCP**（Streamable HTTP ''/api/mcp''） | 知识库文档（''kb_tree''、''kb_search''、''kb_read''、''kb_upsert''）及长尾 ''mcp-only'' Skill | **不带 Token**：仅访问 ''visibility: public'' 公开内容，禁止写操作<br>**带 Bearer Token**：解锁团队私有内容与 ''kb_upsert'' 回写（需 ''editor''/''admin''） |
+| **在线读写维护（知识库 & Skill）** | **Remote MCP**（Streamable HTTP ''/api/mcp''，14 个工具） | 知识库文档（''kb_tree''、''kb_search''、''kb_read''、''kb_upsert''、''kb_delete''、''kb_set_visibility''）及 Skill 全生命周期维护（''skill_search''、''skill_list_files''、''skill_read''、''skill_upsert''、''skill_upsert_file''、''skill_delete_file''、''skill_delete''、''skill_tag''） | **不带 Token**：仅读取 ''visibility: public'' 公开内容，禁止写操作<br>**带 Bearer Token**：解锁团队私有内容与知识库/Skill 全量 MCP 读写维护（需 ''editor''/''admin'' + ''read_write''） |
 | **本地 Skill 与脚本同步** | **''kb-sync'' CLI**（轻量 Go 单文件命令行工具） | ''delivery: local'' 的高频 Skill（含 ''scripts/''、''references/'' 及二进制可执行工具） | **不带 Token**：仅拉取公开 Skill<br>**带 ''--token''**：拉取公开 + 团队私有 Skill |
 
 ---
@@ -155,7 +155,7 @@ kb-sync --url http://192.168.137.240:3800 --token "kb_pat_你的个人Token"
 ## 二、获取个人访问 Token（仅访问公开内容可跳过）
 
 1. 在 Web 控制台右上角点击 **“登录”**（默认管理员 ''admin'' / ''admin123''，或使用管理员为你分配的账户）。
-2. 登录后点击右上角 **“个人 Token”**，创建一个新 Token（''read'' 仅检索拉取；''read_write'' 支持 MCP ''kb_upsert'' 回写）。
+2. 登录后点击右上角 **“个人 Token”**，创建一个新 Token（''read'' 仅检索拉取；''read_write'' 支持知识库与 Skill 全量 MCP 读写维护、可见性切换及版本打标）。
 3. 复制生成的 ''kb_pat_...'' Token（仅在创建时显示一次）并写入本地环境变量：
 
 ~~~bash
@@ -182,23 +182,26 @@ codex mcp list
 
 ### 2. Antigravity (''agy'')
 
-编辑 ''~/.gemini/config/mcp_config.json''：
+编辑 ''~/.gemini/config/mcp_config.json''（若仅访问公开内容可省略 ''headers''）：
 
 ~~~json
 {
   "mcpServers": {
     "local-kb": {
-      "url": "http://192.168.137.240:3800/api/mcp"
+      "url": "http://192.168.137.240:3800/api/mcp",
+      "headers": {
+        "Authorization": "Bearer kb_pat_你的个人Token"
+      }
     }
   }
 }
 ~~~
 
-> 若需接入团队私有资源，可在支持请求头的客户端配置中携带 ''Authorization: Bearer kb_pat_...''，或本地通过 ''kb-sync --token'' 将 Skill 同步至 ''~/.gemini/config/skills/''。
+> 配置 ''headers.Authorization'' 后即可直接通过 MCP 读写团队私有知识库与 Skill；同时可用 ''kb-sync'' 将 ''delivery: local'' Skill 同步至 ''~/.gemini/config/skills/''。
 
 ### 3. DeepSeek Harness (''dsh'')
 
-编辑 ''~/.dsh/profiles/web/cordis.patch.yml''（注意使用 ''- insert:'' 补丁语法）：
+编辑 ''~/.dsh/profiles/web/cordis.patch.yml''（注意使用 ''- insert:'' 补丁语法，并先导出 ''KB_AUTH_TOKEN''）：
 
 ~~~yaml
 - insert:
@@ -208,16 +211,16 @@ codex mcp list
         serverName: kb
         transport: streamable-http
         url: http://192.168.137.240:3800/api/mcp
-        # 如需访问私有资源与回写，取消下一行注释并导出 KB_AUTH_TOKEN：
-        # headers:
-        #   Authorization: !!js ''Bearer ${process.env.KB_AUTH_TOKEN}''
+        # 如需访问团队私有资源并开启知识库 + Skill 全量读写，配置如下请求头并导出 KB_AUTH_TOKEN：
+        headers:
+          Authorization: !!js "''Bearer '' + (process.env.KB_AUTH_TOKEN || '''')"
 ~~~
 
 ---
 
 ## 四、常用内置 MCP 工具速查（共 14 个读写工具）
 
-### 知识库工具
+### 知识库工具（6 个）
 * ''kb_tree(path?, depth?)''：浏览知识库与 Skill 分层目录树与一句话摘要
 * ''kb_search(query, top_k?, domain?)''：基于 MySQL 8.0 ''ngram'' 的中英文混合检索
 * ''kb_read(path, section?)''：读取完整知识库文档或指定章节
@@ -225,7 +228,7 @@ codex mcp list
 * ''kb_delete(path, commit_message?)''：删除指定 ''.md'' 知识文档（需 ''editor''/''admin'' + ''read_write''）
 * ''kb_set_visibility(path?, slug?, scope?, visibility)''：切换知识文档或 Skill 的 ''public'' / ''private'' 可见性
 
-### Skill 读写与版本管理（支持 Agent 直接维护 Skill）
+### Skill 读写与版本管理（8 个，支持 Agent 直接维护 Skill）
 * ''skill_search(query?, tag?, scope?)''：发现可用 Skill 摘要
 * ''skill_list_files(slug, scope?)''：列出 Skill 目录树下全部文件元数据（含大小、二进制标识、可执行位）
 * ''skill_read(slug, file?, scope?, include_base64?)''：读取 ''SKILL.md''、''scripts/''、''references/'' 或按需读取 <=2MB 二进制 Base64
@@ -235,15 +238,84 @@ codex mcp list
 * ''skill_delete(slug, scope?, commit_message?)''：删除整个 Skill 目录与索引
 * ''skill_tag(slug, version, scope?, message?)''：为 Skill 打 Git 版本 Tag（如 ''v1.0.0''）
 
+### Agent 典型维护闭环
+1. **知识库沉淀**：''kb_tree'' / ''kb_search'' 检索现状 -> ''kb_read'' 精读 -> ''kb_upsert'' 创建/更新文档 -> 按需 ''kb_set_visibility'' 设公开或 ''kb_delete'' 清理过期文档。
+2. **Skill 在线维护与本地同步**：''skill_upsert'' 一次写入 ''SKILL.md'' 及 ''scripts/''、''references/'' -> ''skill_upsert_file'' 补充或更新脚本/二进制 -> ''skill_tag'' 发布 ''v1.0.0'' -> 本地执行 ''kb-sync'' 同步到 ''~/.agents/skills/'' 与 ''~/.gemini/config/skills/''。
+
 ---
 
 ## 五、常见问题排查（FAQ）
 
-* **提示 ''Permission denied: this resource is private''**：当前请求未携带有效 Token 且目标文档/Skill 为 ''private''，请配置 ''KB_AUTH_TOKEN'' 或在 Web 端将其切换为 **公开**。
-* **提示 ''kb_upsert'' 权限不足**：确认当前登录/签发 Token 的账户角色为 ''editor'' 或 ''admin''，且 Token 作用域包含 ''read_write''。
-* **执行 ''kb-sync'' 后部分 Skill 未出现在本地**：检查该 Skill 的 Frontmatter 是否设置了 ''delivery: mcp-only''（该模式仅通过 MCP 按需加载），或该 Skill 为私有且执行时未传入 ''--token''。
+* **提示 ''Permission denied: this resource is private''**：当前请求未携带有效 Token 且目标文档/Skill 为 ''private''，请配置 ''KB_AUTH_TOKEN'' 或在 Web 端将其切换为 **公开**（或调用 ''kb_set_visibility'' 切换）。
+* **提示 MCP 写工具权限不足（''kb_upsert'' / ''kb_delete'' / ''kb_set_visibility'' / ''skill_upsert'' / ''skill_upsert_file'' / ''skill_delete_file'' / ''skill_delete'' / ''skill_tag''）**：确认当前签发 Token 的账户角色为 ''editor'' 或 ''admin''，且 Token 作用域包含 ''read_write''。
+* **如何通过 MCP 上传/读取 Skill 中的二进制文件**：<=2MB 的二进制资产可直接通过 ''skill_upsert_file'' 传入 ''content_base64''（或 ''skill_upsert'' 的 ''files[]''），读取时传 ''include_base64: true''；>2MB 大文件请通过 Web 端或 ''POST /api/v1/skills/{slug}/upload'' 上传并由 ''kb-sync'' 下载到本地。
+* **执行 ''kb-sync'' 后部分 Skill 未出现在本地**：检查该 Skill 的 Frontmatter 是否设置了 ''delivery: mcp-only''（该模式仅通过 MCP 按需加载），或该 Skill 为私有且执行时未传入 ''KB_AUTH_TOKEN'' / ''--token''。
 `
 	return strings.ReplaceAll(raw, "''", "`")
+}
+
+// StarterWelcomeDoc returns the canonical getting-started welcome markdown.
+func StarterWelcomeDoc() string {
+	return `---
+title: Knowledge Base & Skill Hub 总览
+tags: [architecture, getting-started, mcp]
+visibility: public
+summary: 本地知识库与多端 Agent Skill 统一管理平台快速入门指南，支持 Codex、Antigravity 与 DeepSeek Harness。
+---
+
+# Knowledge Base & Skill Hub 总览
+
+欢迎使用基于 **trpc-go + Polaris + MySQL 8.0 + Git SSOT + MinIO** 构建的 AI 原生知识库与 Skill 管理平台。
+
+## 核心架构
+
+` + "```mermaid" + `
+flowchart LR
+  Agents["Codex / Antigravity / DSH"] -->|"Streamable HTTP (/api/mcp, 14 Tools)"| GW["kb-gateway (:18180)"]
+  Agents -->|"kb-sync CLI"| Bundle["/api/skills/bundle.tar.gz"]
+  Web["Web IDE (:3800)"] --> GW
+  GW -->|"tRPC + Polaris"| Svc["kb-service (:19103)"]
+  Svc --> Git["Git SSOT + Gitea"]
+  Svc --> MySQL["MySQL 8.0 ngram"]
+  Svc --> MinIO["MinIO S3"]
+` + "```" + `
+
+## 核心特性
+
+1. **Git 作为单一事实来源（SSOT）**：每次保存自动生成 Git Commit，支持 Diff 对比、SemVer Tag 与一键回滚。
+2. **多用户 RBAC 与公私分级**：支持管理员分配账户（` + "`admin` / `editor` / `viewer`" + `）；标记为 ` + "`visibility: public`" + ` 的资源可免凭证公开查看与拉取，私有资源通过个人 Token 安全授权。
+3. **多端 Skill 目录与二进制分发**：支持 Skill 嵌套目录树与任意二进制可执行文件上传，并通过 ` + "`kb-sync`" + ` 一键同步至 ` + "`~/.agents/skills`" + ` 与 ` + "`~/.gemini/config/skills`" + `。
+4. **知识库 & Skill 全量 Agent 读写闭环**：内置 **14 个 MCP 工具**，Agent 既可通过 ` + "`kb_tree`" + `、` + "`kb_search`" + `、` + "`kb_read`" + `、` + "`kb_upsert`" + `、` + "`kb_delete`" + `、` + "`kb_set_visibility`" + ` 维护知识库，也可直接调用 ` + "`skill_search`" + `、` + "`skill_list_files`" + `、` + "`skill_read`" + `、` + "`skill_upsert`" + `、` + "`skill_upsert_file`" + `、` + "`skill_delete_file`" + `、` + "`skill_delete`" + `、` + "`skill_tag`" + ` 在线维护 Skill 与发布版本。详见 [三端 Agent 接入与联调指南](knowledge/guides/agent-integration.md)。
+`
+}
+
+// StarterQuickstartUsage returns the canonical kb-quickstart references/usage.md content.
+func StarterQuickstartUsage() string {
+	return `# KB Quickstart Reference
+
+- Local skills are synced into ` + "`~/.agents/skills/<slug>`" + ` and symlinked into ` + "`~/.gemini/config/skills/<slug>`" + `.
+- Public skills (` + "`visibility: public`" + `) sync without credentials; private skills require ` + "`KB_AUTH_TOKEN`" + ` or ` + "`--token`" + `.
+- Skills marked with ` + "`delivery: mcp-only`" + ` remain remote and are fetched on demand via ` + "`skill_read`" + `.
+- Local agents with a ` + "`read_write`" + ` Bearer token can create, update, tag, and delete skills directly via MCP (` + "`skill_upsert`" + `, ` + "`skill_upsert_file`" + `, ` + "`skill_tag`" + `, ` + "`skill_delete_file`" + `, ` + "`skill_delete`" + `) and pull updates locally with ` + "`kb-sync`" + `.
+`
+}
+
+// StarterDeepResearchSkill returns the canonical deep-research-notes SKILL.md content.
+func StarterDeepResearchSkill() string {
+	return `---
+name: deep-research-notes
+description: Use this MCP-only skill when synthesizing long-tail research notes directly via skill_read without bloating local agent skill catalogs.
+delivery: mcp-only
+visibility: private
+tags:
+  - research
+  - mcp-only
+---
+
+# Deep Research Notes (MCP-Only)
+
+This skill is intentionally configured with ` + "`delivery: mcp-only`" + ` and ` + "`visibility: private`" + ` so ` + "`kb-sync`" + ` skips writing it to local agent directories, while authorized agents can discover it via ` + "`skill_search`" + `, inspect its bundle via ` + "`skill_list_files`" + ` / ` + "`skill_read`" + `, and maintain or extend it directly via ` + "`skill_upsert`" + ` / ` + "`skill_upsert_file`" + `.
+`
 }
 
 // New creates a Repo manager and ensures the Git directory is initialized with starter content if empty.
@@ -380,38 +452,8 @@ func (r *Repo) seedStarterContent(ctx context.Context) error {
 		executable bool
 	}{
 		{
-			path: "knowledge/getting-started/welcome.md",
-			content: `---
-title: Knowledge Base & Skill Hub 总览
-tags: [architecture, getting-started, mcp]
-visibility: public
-summary: 本地知识库与多端 Agent Skill 统一管理平台快速入门指南，支持 Codex、Antigravity 与 DeepSeek Harness。
----
-
-# Knowledge Base & Skill Hub 总览
-
-欢迎使用基于 **trpc-go + Polaris + MySQL 8.0 + Git SSOT + MinIO** 构建的 AI 原生知识库与 Skill 管理平台。
-
-## 核心架构
-
-` + "```mermaid" + `
-flowchart LR
-  Agents["Codex / Antigravity / DSH"] -->|"Streamable HTTP (/api/mcp)"| GW["kb-gateway (:18180)"]
-  Agents -->|"kb-sync CLI"| Bundle["/api/skills/bundle.tar.gz"]
-  Web["Web IDE (:3800)"] --> GW
-  GW -->|"tRPC + Polaris"| Svc["kb-service (:19103)"]
-  Svc --> Git["Git SSOT + Gitea"]
-  Svc --> MySQL["MySQL 8.0 ngram"]
-  Svc --> MinIO["MinIO S3"]
-` + "```" + `
-
-## 核心特性
-
-1. **Git 作为单一事实来源（SSOT）**：每次保存自动生成 Git Commit，支持 Diff 对比、SemVer Tag 与一键回滚。
-2. **多用户 RBAC 与公私分级**：支持管理员分配账户（` + "`admin` / `editor` / `viewer`" + `）；标记为 ` + "`visibility: public`" + ` 的资源可免凭证公开查看与拉取，私有资源通过个人 Token 安全授权。
-3. **多端 Skill 目录与二进制分发**：支持 Skill 嵌套目录树与任意二进制可执行文件上传，并通过 ` + "`kb-sync`" + ` 一键同步至 ` + "`~/.agents/skills`" + ` 与 ` + "`~/.gemini/config/skills`" + `。
-4. **Agent 读写闭环**：Agent 可通过 ` + "`kb_tree`" + `、` + "`kb_search`" + `、` + "`kb_read`" + ` 渐进检索，并在排查完毕后调用 ` + "`kb_upsert`" + ` 回写复盘文档。
-`,
+			path:    "knowledge/getting-started/welcome.md",
+			content: StarterWelcomeDoc(),
 		},
 		{
 			path:    "knowledge/guides/agent-integration.md",
@@ -448,30 +490,12 @@ echo "Knowledge Base Skill Hub: local script execution OK ($(date -Iseconds))"
 `,
 		},
 		{
-			path: "skills/personal/kb-quickstart/references/usage.md",
-			content: `# KB Quickstart Reference
-
-- Local skills are synced into ` + "`~/.agents/skills/<slug>`" + ` and symlinked into ` + "`~/.gemini/config/skills/<slug>`" + `.
-- Public skills (` + "`visibility: public`" + `) sync without credentials; private skills require a Bearer Token.
-- Skills marked with ` + "`delivery: mcp-only`" + ` remain remote and are fetched on demand via ` + "`skill_read`" + `.
-`,
+			path:    "skills/personal/kb-quickstart/references/usage.md",
+			content: StarterQuickstartUsage(),
 		},
 		{
-			path: "skills/personal/deep-research-notes/SKILL.md",
-			content: `---
-name: deep-research-notes
-description: Use this MCP-only skill when synthesizing long-tail research notes directly via skill_read without bloating local agent skill catalogs.
-delivery: mcp-only
-visibility: private
-tags:
-  - research
-  - mcp-only
----
-
-# Deep Research Notes (MCP-Only)
-
-This skill is intentionally configured with ` + "`delivery: mcp-only`" + ` and ` + "`visibility: private`" + ` so ` + "`kb-sync`" + ` skips writing it to local agent directories, while authorized agents can discover it via ` + "`skill_search`" + ` and read it on demand via ` + "`skill_read`" + `.
-`,
+			path:    "skills/personal/deep-research-notes/SKILL.md",
+			content: StarterDeepResearchSkill(),
 		},
 		{
 			path:    "skills-manifest.yaml",

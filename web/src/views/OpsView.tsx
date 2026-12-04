@@ -66,15 +66,32 @@ export const OpsView: React.FC<OpsViewProps> = ({ user, notify }) => {
     },
     {
       name: '3. Codex CLI (Streamable HTTP MCP)',
-      code: `# 公开免密：\ncodex mcp add local-kb --url ${mcpURL}\n\n# 私有 + 回写（需先 export KB_AUTH_TOKEN=kb_pat_...）：\ncodex mcp add local-kb --url ${mcpURL} --bearer-token-env-var KB_AUTH_TOKEN`,
+      code: `# 公开免密（只读 public）：\ncodex mcp add local-kb --url ${mcpURL}\n\n# 私有 + 知识库/Skill 全量读写（需先 export KB_AUTH_TOKEN=kb_pat_...）：\ncodex mcp add local-kb --url ${mcpURL} --bearer-token-env-var KB_AUTH_TOKEN`,
     },
     {
       name: '4. Antigravity (~/.gemini/config/mcp_config.json)',
-      code: JSON.stringify({ mcpServers: { 'local-kb': { url: mcpURL } } }, null, 2),
+      code: JSON.stringify(
+        {
+          mcpServers: {
+            'local-kb': {
+              url: mcpURL,
+              headers: {
+                Authorization: 'Bearer kb_pat_你的Token（公开只读可省略 headers）',
+              },
+            },
+          },
+        },
+        null,
+        2,
+      ),
     },
     {
       name: '5. DeepSeek Harness (~/.dsh/profiles/web/cordis.patch.yml)',
-      code: `- insert:\n    - id: mcp-kb\n      name: '@deepseek-ai/dsh-mcp-client'\n      config:\n        serverName: kb\n        transport: streamable-http\n        url: ${mcpURL}\n        # 私有与回写需取消注释并导出 KB_AUTH_TOKEN：\n        # headers:\n        #   Authorization: !!js '\`Bearer \${process.env.KB_AUTH_TOKEN}\`'`,
+      code: `- insert:\n    - id: mcp-kb\n      name: '@deepseek-ai/dsh-mcp-client'\n      config:\n        serverName: kb\n        transport: streamable-http\n        url: ${mcpURL}\n        # 访问私有资源并开启知识库 + Skill 全量读写需先导出 KB_AUTH_TOKEN：\n        headers:\n          Authorization: !!js "'Bearer ' + (process.env.KB_AUTH_TOKEN || '')"`,
+    },
+    {
+      name: '6. 内置 14 个 MCP 工具速查（知识库 6 + Skill 8）',
+      code: `# 知识库（6）：kb_tree, kb_search, kb_read, kb_upsert, kb_delete, kb_set_visibility\n# Skill（8）：skill_search, skill_list_files, skill_read, skill_upsert, skill_upsert_file, skill_delete_file, skill_delete, skill_tag`,
     },
   ];
 
