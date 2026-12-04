@@ -4,6 +4,12 @@ import { resolve } from 'node:path';
 import { buildSkillFileTree } from '../components/SkillFileTree';
 import { buildDefaultDocPath, deriveKnowledgeFolder } from '../views/KnowledgeView';
 import { hasUnsavedChanges } from '../utils/editorState';
+import {
+  formatPageTitle,
+  isDraftEntryDirty,
+  makeKBDraftKey,
+  makeSkillDraftKey,
+} from '../utils/draftStore';
 
 describe('Knowledge Base Web IDE config & tree builder', () => {
   it('declares light dark color-scheme meta and FOUC prevention script in index.html', () => {
@@ -73,5 +79,46 @@ describe('Knowledge Base Web IDE config & tree builder', () => {
         isBinary: true,
       }),
     ).toBe(false);
+  });
+
+  it('builds draft keys, checks dirty entries, and formats tab title cleanly', () => {
+    expect(makeKBDraftKey('knowledge/guides/agent-integration.md')).toBe(
+      'kb:knowledge/guides/agent-integration.md',
+    );
+    expect(makeSkillDraftKey('personal', 'weekly', 'scripts/collect.ps1')).toBe(
+      'skill:personal:weekly:scripts/collect.ps1',
+    );
+
+    const kbDraft = {
+      key: 'kb:knowledge/guides/agent-integration.md',
+      kind: 'kb' as const,
+      targetPath: 'knowledge/guides/agent-integration.md',
+      displayPath: 'knowledge/guides/agent-integration.md',
+      content: 'edited',
+      baseContent: 'orig',
+      updatedAt: 1000,
+    };
+    const skillDraft = {
+      key: 'skill:personal:weekly:scripts/collect.ps1',
+      kind: 'skill' as const,
+      targetPath: 'skills/personal/weekly/SKILL.md',
+      displayPath: 'weekly / scripts/collect.ps1',
+      scope: 'personal',
+      slug: 'weekly',
+      relPath: 'scripts/collect.ps1',
+      content: 'same\nline',
+      baseContent: 'same\r\nline',
+      executable: true,
+      baseExecutable: false,
+      updatedAt: 2000,
+    };
+
+    expect(isDraftEntryDirty(kbDraft)).toBe(true);
+    expect(isDraftEntryDirty(skillDraft)).toBe(true);
+    expect(isDraftEntryDirty({ ...kbDraft, content: 'orig' })).toBe(false);
+
+    expect(formatPageTitle([])).toBe('Knowledge Base & Skill Hub');
+    expect(formatPageTitle([skillDraft])).toBe('● [未保存: scripts/collect.ps1] Knowledge Base & Skill Hub');
+    expect(formatPageTitle([kbDraft, skillDraft])).toBe('● (2 个未保存) Knowledge Base & Skill Hub');
   });
 });

@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BookOpen,
   DownloadCloud,
   KeyRound,
@@ -19,6 +20,16 @@ import { LoginModal } from './components/LoginModal';
 import { ModalDialog } from './components/ModalDialog';
 import { SearchModal } from './components/SearchModal';
 import { TokensModal } from './components/TokensModal';
+import { UnsavedDraftsModal } from './components/UnsavedDraftsModal';
+import {
+  clearDraftsStorage,
+  DraftEntry,
+  formatPageTitle,
+  loadDraftsFromStorage,
+  makeKBDraftKey,
+  makeSkillDraftKey,
+  saveDraftsToStorage,
+} from './utils/draftStore';
 import { ExternalHubView } from './views/ExternalHubView';
 import { KnowledgeView } from './views/KnowledgeView';
 import { OpsView } from './views/OpsView';
@@ -67,6 +78,89 @@ export const App: React.FC = () => {
   const [pwdOpen, setPwdOpen] = useState<boolean>(false);
   const [oldPwd, setOldPwd] = useState<string>('');
   const [newPwd, setNewPwd] = useState<string>('');
+
+  const [drafts, setDrafts] = useState<Record<string, DraftEntry>>({});
+  const [draftsLoadedForUser, setDraftsLoadedForUser] = useState<number | null>(null);
+  const [unsavedModalOpen, setUnsavedModalOpen] = useState<boolean>(false);
+  const [unsavedModalMode, setUnsavedModalMode] = useState<'manage' | 'logout' | 'recover'>('manage');
+  const [savingDraftKey, setSavingDraftKey] = useState<string | null>(null);
+  const [pendingSkillFileJump, setPendingSkillFileJump] = useState<{
+    skillPath: string;
+    relPath: string;
+    nonce: number;
+  } | null>(null);
+
+  const canUserEdit = !!user && (user.role === 'admin' || user.role === 'editor');
+
+  const draftList = useMemo(
+    () => Object.values(drafts).sort((a, b) => b.updatedAt - a.updatedAt),
+    [drafts],
+  );
+  const hasKBDirty = useMemo(() => draftList.some((d) => d.kind === 'kb'), [draftList]);
+  const hasSkillDirty = useMemo(() => draftList.some((d) => d.kind === 'skill'), [draftList]);
+
+  useEffect(() => {
+    if (!user || !canUserEdit) {
+      setDrafts({});
+      setDraftsLoadedForUser(null);
+      return;
+    }
+    if (draftsLoadedForUser === user.id) return;
+    const restored = loadDraftsFromStorage(user.id);
+    setDraftsLoadedForUser(user.id);
+    setDrafts(restored);
+    if (Object.keys(restored).length > 0) {
+      setUnsavedModalMode('recover');
+      setUnsavedModalOpen(true);
+    }
+  }, [user, canUserEdit, draftsLoadedForUser]);
+
+  useEffect(() => {
+    if (!user || !canUserEdit || draftsLoadedForUser !== user.id) return;
+    saveDraftsToStorage(user.id, drafts);
+  }, [user, canUserEdit, draftsLoadedForUser, drafts]);
+
+  useEffect(() => {
+    document.title = formatPageTitle(draftList);
+  }, [draftList]);
+
+  useEffect(() => {
+    if (draftList.length === 0) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [draftList.length]);
+
+  const upsertDraft = useCallback((entry: DraftEntry) => {
+    setDrafts((prev) => ({ ...prev, [entry.key]: entry }));
+  }, []);
+
+  const removeDraft = useCallback((key: string) => {
+    setDrafts((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }, []);
+
+  const removeDraftsByPrefix = useCallback((prefix: string) => {
+    setDrafts((prev) => {
+      let changed = false;
+      const next: Record<string, DraftEntry> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (k.startsWith(prefix)) {
+          changed = true;
+        } else {
+          next[k] = v;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -148,12 +242,132 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleLogout = async () => {
+  const persistDraftEntry = async (entry: DraftEntry) => {
+    if (entry.kind === 'kb') {
+      await api.upsertDocument(entry.targetPath, entry.content, `docs: update ${entry.targetPath}`);
+      return;
+    }
+    if (!entry.slug || !entry.scope || !entry.relPath) {
+      throw new Error(`Invalid skill draft entry: ${entry.displayPath}`);
+    }
+    await api.upsertSkillFile(entry.slug, {
+      scope: entry.scope,
+      rel_path: entry.relPath,
+      content: entry.content,
+      executable: Boolean(entry.executable),
+      commit_message: `chore(skill): update ${entry.slug}/${entry.relPath}`,
+    });
+  };
+
+  const saveDraftEntry = async (entry: DraftEntry) => {
+    setSavingDraftKey(entry.key);
+    try {
+      await persistDraftEntry(entry);
+      const remaining = draftList.length - 1;
+      removeDraft(entry.key);
+      setRefreshSignal((n) => n + 1);
+      notify(`已保存并提交 ${entry.displayPath}`);
+      if (remaining <= 0 && unsavedModalMode !== 'logout') {
+        setUnsavedModalOpen(false);
+      }
+    } catch (err) {
+      notify(`保存 ${entry.displayPath} 失败: ${(err as Error).message}`);
+    } finally {
+      setSavingDraftKey(null);
+    }
+  };
+
+  const saveAllDrafts = async (): Promise<boolean> => {
+    if (draftList.length === 0) return true;
+    setSavingDraftKey('__all__');
+    let savedCount = 0;
+    let failedCount = 0;
+    let firstError = '';
+    try {
+      for (const entry of draftList) {
+        try {
+          await persistDraftEntry(entry);
+          removeDraft(entry.key);
+          savedCount++;
+        } catch (err) {
+          failedCount++;
+          if (!firstError) firstError = (err as Error).message;
+        }
+      }
+      if (savedCount > 0) {
+        setRefreshSignal((n) => n + 1);
+      }
+      if (failedCount === 0) {
+        notify(`已全部保存并提交 ${savedCount} 个文件`);
+        if (unsavedModalMode !== 'logout') {
+          setUnsavedModalOpen(false);
+        }
+        return true;
+      }
+      notify(`已保存 ${savedCount} 个，${failedCount} 个失败: ${firstError}`);
+      return false;
+    } finally {
+      setSavingDraftKey(null);
+    }
+  };
+
+  const discardSingleDraft = (entry: DraftEntry) => {
+    const remaining = draftList.length - 1;
+    removeDraft(entry.key);
+    setRefreshSignal((n) => n + 1);
+    notify(`已放弃对 ${entry.displayPath} 的未保存修改`);
+    if (remaining <= 0 && unsavedModalMode !== 'logout') {
+      setUnsavedModalOpen(false);
+    }
+  };
+
+  const discardAllDrafts = () => {
+    if (user) {
+      clearDraftsStorage(user.id);
+    }
+    setDrafts({});
+    setUnsavedModalOpen(false);
+    setRefreshSignal((n) => n + 1);
+    notify('已放弃全部未保存的修改');
+  };
+
+  const navigateToDraft = (entry: DraftEntry) => {
+    setUnsavedModalOpen(false);
+    if (entry.kind === 'kb') {
+      setSelectedKBPath(entry.targetPath);
+      setTab('knowledge');
+    } else {
+      setSelectedSkillPath(entry.targetPath);
+      setPendingSkillFileJump({
+        skillPath: entry.targetPath,
+        relPath: entry.relPath || 'SKILL.md',
+        nonce: Date.now(),
+      });
+      setTab('skills');
+    }
+  };
+
+  const performLogout = async (clearStorage = false) => {
+    if (clearStorage && user) {
+      clearDraftsStorage(user.id);
+    }
     await api.authLogout();
+    setDrafts({});
+    setDraftsLoadedForUser(null);
+    setUnsavedModalOpen(false);
     setUser(null);
     if (tab === 'users' || tab === 'external') setTab('skills');
     setRefreshSignal((n) => n + 1);
     notify('已退出登录（当前为公开只读模式）');
+  };
+
+  const handleLogoutClick = () => {
+    if (draftList.length > 0) {
+      setUnsavedModalMode('logout');
+      setUnsavedModalOpen(true);
+      return;
+    }
+    void performLogout(false);
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -188,6 +402,20 @@ export const App: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {draftList.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-warn"
+              data-testid="unsaved-drafts-btn"
+              onClick={() => {
+                setUnsavedModalMode('manage');
+                setUnsavedModalOpen(true);
+              }}
+              title="查看并管理所有未保存的文件修改"
+            >
+              <AlertTriangle size={14} /> 未保存 ({draftList.length})
+            </button>
+          )}
           <button type="button" className="btn" onClick={() => setSearchOpen(true)}>
             <Search size={14} /> 全局搜索 <kbd style={{ fontSize: '11px', opacity: 0.7 }}>Ctrl+K</kbd>
           </button>
@@ -200,7 +428,7 @@ export const App: React.FC = () => {
               <button type="button" className="btn" onClick={() => setPwdOpen(true)}>
                 <UserCog size={14} /> 改密
               </button>
-              <button type="button" className="btn" onClick={() => void handleLogout()}>
+              <button type="button" className="btn" onClick={handleLogoutClick}>
                 <LogOut size={14} /> 退出
               </button>
             </>
@@ -232,6 +460,7 @@ export const App: React.FC = () => {
             aria-label="Skills IDE"
           >
             <Wrench size={18} />
+            {hasSkillDirty && <span className="rail-dot" title="Skills 存在未保存修改" />}
           </button>
           <button
             type="button"
@@ -241,6 +470,7 @@ export const App: React.FC = () => {
             aria-label="Knowledge Base"
           >
             <BookOpen size={18} />
+            {hasKBDirty && <span className="rail-dot" title="知识库存在未保存修改" />}
           </button>
           {user && (
             <button
@@ -285,6 +515,11 @@ export const App: React.FC = () => {
               refreshSignal={refreshSignal}
               isDark={isDark}
               notify={notify}
+              drafts={drafts}
+              onUpsertDraft={upsertDraft}
+              onRemoveDraft={removeDraft}
+              onRemoveDraftsByPrefix={removeDraftsByPrefix}
+              pendingFileJump={pendingSkillFileJump}
             />
           )}
 
@@ -297,6 +532,9 @@ export const App: React.FC = () => {
               refreshSignal={refreshSignal}
               isDark={isDark}
               notify={notify}
+              drafts={drafts}
+              onUpsertDraft={upsertDraft}
+              onRemoveDraft={removeDraft}
             />
           )}
 
@@ -319,7 +557,17 @@ export const App: React.FC = () => {
             <GitDrawer
               path={activePath}
               onClose={() => setGitDrawerOpen(false)}
-              onRolledBack={() => setRefreshSignal((n) => n + 1)}
+              onRolledBack={() => {
+                if (activePath.startsWith('knowledge/')) {
+                  removeDraft(makeKBDraftKey(activePath));
+                } else {
+                  const m = activePath.match(/^skills\/([^/]+)\/([^/]+)\/SKILL\.md$/);
+                  if (m) {
+                    removeDraft(makeSkillDraftKey(m[1], m[2], 'SKILL.md'));
+                  }
+                }
+                setRefreshSignal((n) => n + 1);
+              }}
               notify={notify}
             />
           )}
@@ -373,6 +621,28 @@ export const App: React.FC = () => {
           </div>
         </form>
       </ModalDialog>
+
+      <UnsavedDraftsModal
+        open={unsavedModalOpen}
+        mode={unsavedModalMode}
+        drafts={draftList}
+        busyKey={savingDraftKey}
+        onClose={() => setUnsavedModalOpen(false)}
+        onNavigate={navigateToDraft}
+        onSaveOne={saveDraftEntry}
+        onDiscardOne={discardSingleDraft}
+        onSaveAll={async () => {
+          await saveAllDrafts();
+        }}
+        onDiscardAll={discardAllDrafts}
+        onConfirmLogoutAfterSaveAll={async () => {
+          const allOk = await saveAllDrafts();
+          if (allOk) {
+            await performLogout(true);
+          }
+        }}
+        onConfirmLogoutDiscardAll={() => void performLogout(true)}
+      />
 
       {toast && (
         <div className="toast-banner" role="status" aria-live="polite">

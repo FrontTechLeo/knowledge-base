@@ -77,13 +77,25 @@ function renderFileIcon(file?: SkillFile) {
   return <FileCode2 size={13} />;
 }
 
+function hasDirtyDescendant(node: FileNode, dirtyRelPaths?: Set<string>): boolean {
+  if (!dirtyRelPaths || dirtyRelPaths.size === 0) return false;
+  if (!node.isDir) return dirtyRelPaths.has(node.path);
+  return node.children.some((c) => hasDirtyDescendant(c, dirtyRelPaths));
+}
+
 interface SkillFileTreeProps {
   files: SkillFile[];
   activeRelPath: string;
+  dirtyRelPaths?: Set<string>;
   onSelect: (relPath: string) => void;
 }
 
-export const SkillFileTree: React.FC<SkillFileTreeProps> = ({ files, activeRelPath, onSelect }) => {
+export const SkillFileTree: React.FC<SkillFileTreeProps> = ({
+  files,
+  activeRelPath,
+  dirtyRelPaths,
+  onSelect,
+}) => {
   const tree = useMemo(() => buildSkillFileTree(files), [files]);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -108,7 +120,10 @@ export const SkillFileTree: React.FC<SkillFileTreeProps> = ({ files, activeRelPa
                 {isCollapsed ? <Folder size={13} /> : <FolderOpen size={13} />}
                 {n.name}
               </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{n.children.length}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                {hasDirtyDescendant(n, dirtyRelPaths) && <span className="dirty-dot" title="目录下有未保存修改" />}
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{n.children.length}</span>
+              </span>
             </button>
             {!isCollapsed && renderNodes(n.children, depth + 1)}
           </div>
@@ -116,6 +131,7 @@ export const SkillFileTree: React.FC<SkillFileTreeProps> = ({ files, activeRelPa
       }
 
       const selected = activeRelPath === n.path;
+      const isDirty = !!dirtyRelPaths?.has(n.path);
       return (
         <button
           key={n.path}
@@ -130,6 +146,7 @@ export const SkillFileTree: React.FC<SkillFileTreeProps> = ({ files, activeRelPa
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.name}</span>
           </span>
           <span style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+            {isDirty && <span className="dirty-dot" title="有未保存修改" />}
             {n.file?.executable && <span className="badge ok" style={{ padding: '0 4px', fontSize: '10px' }}>+x</span>}
             {n.file?.is_binary && (
               <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>

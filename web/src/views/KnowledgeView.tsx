@@ -17,6 +17,7 @@ import { api, KBDocument, TreeNode, UserInfo } from '../api/client';
 import { CodeEditor } from '../components/CodeEditor';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { ModalDialog } from '../components/ModalDialog';
+import { DraftEntry, makeKBDraftKey } from '../utils/draftStore';
 import { hasUnsavedChanges } from '../utils/editorState';
 
 interface KnowledgeViewProps {
@@ -27,6 +28,9 @@ interface KnowledgeViewProps {
   refreshSignal: number;
   isDark: boolean;
   notify: (msg: string) => void;
+  drafts: Record<string, DraftEntry>;
+  onUpsertDraft: (entry: DraftEntry) => void;
+  onRemoveDraft: (key: string) => void;
 }
 
 export function deriveKnowledgeFolder(path?: string): string {
@@ -71,6 +75,9 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   refreshSignal,
   isDark,
   notify,
+  drafts,
+  onUpsertDraft,
+  onRemoveDraft,
 }) => {
   const [treeNodes, setTreeNodes] = useState<TreeNode[]>([]);
   const [doc, setDoc] = useState<KBDocument | null>(null);
@@ -87,6 +94,8 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
 
   const canEdit = !!user && (user.role === 'admin' || user.role === 'editor');
   const canToggleVis =
@@ -134,14 +143,44 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
     api
       .getDocument(selectedPath)
       .then((res) => {
-        setDoc(res.document);
-        setContent(res.document.content_md);
-        setSavedContent(res.document.content_md);
+        const serverDoc = res.document;
+        const serverContent = serverDoc.content_md;
+        setDoc(serverDoc);
+        setSavedContent(serverContent);
+        const key = makeKBDraftKey(serverDoc.path);
+        const existingDraft = draftsRef.current[key];
+        if (existingDraft && canEdit && hasUnsavedChanges({ content: existingDraft.content, savedContent: serverContent })) {
+          setContent(existingDraft.content);
+        } else {
+          setContent(serverContent);
+          if (existingDraft) onRemoveDraft(key);
+        }
       })
       .catch((e) => notify(`读取文档失败: ${(e as Error).message}`));
-  }, [selectedPath, refreshSignal, user?.id, notify]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPath, refreshSignal, user?.id, canEdit, notify]);
 
   const dirty = hasUnsavedChanges({ content, savedContent });
+
+  const handleContentChange = (nextContent: string) => {
+    setContent(nextContent);
+    if (!doc || !canEdit) return;
+    const key = makeKBDraftKey(doc.path);
+    if (hasUnsavedChanges({ content: nextContent, savedContent })) {
+      onUpsertDraft({
+        key,
+        kind: 'kb',
+        targetPath: doc.path,
+        displayPath: doc.path,
+        title: doc.title,
+        content: nextContent,
+        baseContent: savedContent,
+        updatedAt: Date.now(),
+      });
+    } else {
+      onRemoveDraft(key);
+    }
+  };
 
   const handleSave = async () => {
     if (!doc || !canEdit || saving || !dirty) return;
@@ -150,6 +189,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
       const res = await api.upsertDocument(doc.path, content, `docs: update ${doc.path}`);
       setDoc(res.document);
       setSavedContent(content);
+      onRemoveDraft(makeKBDraftKey(doc.path));
       notify(`已保存 ${doc.path} (${res.commit_sha.slice(0, 8)})`);
       await loadTree();
     } catch (e) {
@@ -167,6 +207,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
       setDoc(res.document);
       setContent(res.document.content_md);
       setSavedContent(res.document.content_md);
+      onRemoveDraft(makeKBDraftKey(doc.path));
       notify(`文档已设为 ${nextVis === 'public' ? '公开' : '私有'}`);
       await loadTree();
     } catch (err) {
@@ -224,9 +265,11 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   const handleDeleteDoc = async () => {
     if (!doc) return;
     try {
-      await api.deleteDocument(doc.path);
+      const deletedPath = doc.path;
+      await api.deleteDocument(deletedPath);
+      onRemoveDraft(makeKBDraftKey(deletedPath));
       setDeleteOpen(false);
-      notify(`已删除 ${doc.path}`);
+      notify(`已删除 ${deletedPath}`);
       onSelectPath('');
       setDoc(null);
       await loadTree();
@@ -276,6 +319,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
           </div>
         );
       }
+      const hasDraft = !!drafts[makeKBDraftKey(n.path)];
       return (
         <button
           key={n.path}
@@ -291,6 +335,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
               {n.title || n.name}
             </span>
           </span>
+          {hasDraft && <span className="dirty-dot" title="有未保存修改" />}
         </button>
       );
     });
@@ -383,7 +428,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                           const url = await handleUploadFile(f);
                           if (url) {
                             const mdLink = f.type.startsWith('image/') ? `\n![${f.name}](${url})\n` : `\n[${f.name}](${url})\n`;
-                            setContent((prev) => prev + mdLink);
+                            handleContentChange(content + mdLink);
                           }
                         }
                         e.target.value = '';
@@ -438,7 +483,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                 <div className="editor-column">
                   <CodeEditor
                     value={content}
-                    onChange={setContent}
+                    onChange={handleContentChange}
                     onSave={() => void handleSave()}
                     onUploadFile={canEdit ? handleUploadFile : undefined}
                     filename={doc.path}

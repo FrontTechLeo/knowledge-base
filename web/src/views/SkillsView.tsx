@@ -22,6 +22,7 @@ import { CodeEditor } from '../components/CodeEditor';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { ModalDialog } from '../components/ModalDialog';
 import { SkillFileTree } from '../components/SkillFileTree';
+import { DraftEntry, makeSkillDraftKey } from '../utils/draftStore';
 import { hasUnsavedChanges } from '../utils/editorState';
 
 interface SkillsViewProps {
@@ -32,6 +33,12 @@ interface SkillsViewProps {
   refreshSignal: number;
   isDark: boolean;
   notify: (msg: string) => void;
+  drafts: Record<string, DraftEntry>;
+  onUpsertDraft: (entry: DraftEntry) => void;
+  onRemoveDraft: (key: string) => void;
+  onRemoveDraftsByPrefix: (prefix: string) => void;
+  pendingFileJump?: { skillPath: string; relPath: string; nonce: number } | null;
+  onConsumeFileJump?: () => void;
 }
 
 export const SkillsView: React.FC<SkillsViewProps> = ({
@@ -42,6 +49,12 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   refreshSignal,
   isDark,
   notify,
+  drafts,
+  onUpsertDraft,
+  onRemoveDraft,
+  onRemoveDraftsByPrefix,
+  pendingFileJump,
+  onConsumeFileJump,
 }) => {
   const [skills, setSkills] = useState<KBDocument[]>([]);
   const [files, setFiles] = useState<SkillFile[]>([]);
@@ -79,6 +92,12 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   const [deleteSkillOpen, setDeleteSkillOpen] = useState(false);
 
   const mdImgInputRef = useRef<HTMLInputElement>(null);
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+  const activeRelPathRef = useRef(activeRelPath);
+  activeRelPathRef.current = activeRelPath;
+  const prevSkillPathRef = useRef<string>('');
+  const consumedJumpNonceRef = useRef<number>(0);
 
   const canEdit = !!user && (user.role === 'admin' || user.role === 'editor');
 
@@ -112,7 +131,37 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshSignal, user?.id]);
 
-  const loadSkillBundle = async (skill: KBDocument, targetRel = 'SKILL.md') => {
+  const applyLoadedSkillFile = (skill: KBDocument, file: SkillFile, skipDraftForRel?: string) => {
+    const serverTxt = file.content || '';
+    const serverExec = Boolean(file.executable);
+    setActiveFileMeta(file);
+    setSavedContent(serverTxt);
+    setSavedExecutable(serverExec);
+    if (!file.is_binary && canEdit && skipDraftForRel !== file.rel_path) {
+      const key = makeSkillDraftKey(skill.scope, skill.slug, file.rel_path);
+      const existing = draftsRef.current[key];
+      if (
+        existing &&
+        hasUnsavedChanges({
+          content: existing.content,
+          savedContent: serverTxt,
+          executable: existing.executable,
+          savedExecutable: serverExec,
+        })
+      ) {
+        setContent(existing.content);
+        setExecutable(existing.executable !== undefined ? Boolean(existing.executable) : serverExec);
+        return;
+      }
+      if (existing) {
+        onRemoveDraft(key);
+      }
+    }
+    setContent(serverTxt);
+    setExecutable(serverExec);
+  };
+
+  const loadSkillBundle = async (skill: KBDocument, targetRel = 'SKILL.md', skipDraftForRel?: string) => {
     try {
       const res = await api.listSkillFiles(skill.slug, skill.scope);
       const fileList = res.files || [];
@@ -121,37 +170,37 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
       const picked = fileList.some((f) => f.rel_path === targetRel) ? targetRel : 'SKILL.md';
       setActiveRelPath(picked);
       const fRes = await api.getSkillFile(skill.slug, picked, skill.scope);
-      setActiveFileMeta(fRes.file);
-      const txt = fRes.file.content || '';
-      setContent(txt);
-      setSavedContent(txt);
-      const isExec = Boolean(fRes.file.executable);
-      setExecutable(isExec);
-      setSavedExecutable(isExec);
+      applyLoadedSkillFile(skill, fRes.file, skipDraftForRel);
     } catch (e) {
       notify(`加载 Skill 文件失败: ${(e as Error).message}`);
     }
   };
 
   useEffect(() => {
-    if (selectedSkill) {
-      void loadSkillBundle(selectedSkill, 'SKILL.md');
+    if (!selectedSkill) return;
+    let targetRel = 'SKILL.md';
+    if (
+      pendingFileJump &&
+      pendingFileJump.nonce !== consumedJumpNonceRef.current &&
+      pendingFileJump.skillPath === selectedSkill.path
+    ) {
+      consumedJumpNonceRef.current = pendingFileJump.nonce;
+      targetRel = pendingFileJump.relPath || 'SKILL.md';
+      onConsumeFileJump?.();
+    } else if (prevSkillPathRef.current === selectedSkill.path) {
+      targetRel = activeRelPathRef.current || 'SKILL.md';
     }
+    prevSkillPathRef.current = selectedSkill.path;
+    void loadSkillBundle(selectedSkill, targetRel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSkill?.path, refreshSignal]);
+  }, [selectedSkill?.path, refreshSignal, pendingFileJump?.nonce]);
 
   const switchBundleFile = async (rel: string) => {
     if (!selectedSkill) return;
     try {
       setActiveRelPath(rel);
       const res = await api.getSkillFile(selectedSkill.slug, rel, selectedSkill.scope);
-      setActiveFileMeta(res.file);
-      const txt = res.file.content || '';
-      setContent(txt);
-      setSavedContent(txt);
-      const isExec = Boolean(res.file.executable);
-      setExecutable(isExec);
-      setSavedExecutable(isExec);
+      applyLoadedSkillFile(selectedSkill, res.file);
     } catch (e) {
       notify(`读取文件失败: ${(e as Error).message}`);
     }
@@ -164,6 +213,37 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     savedExecutable,
     isBinary: !!activeFileMeta?.is_binary,
   });
+
+  const syncSkillDraft = (nextContent: string, nextExecutable: boolean) => {
+    if (!selectedSkill || !canEdit || activeFileMeta?.is_binary) return;
+    const key = makeSkillDraftKey(selectedSkill.scope, selectedSkill.slug, activeRelPath);
+    if (
+      hasUnsavedChanges({
+        content: nextContent,
+        savedContent,
+        executable: nextExecutable,
+        savedExecutable,
+        isBinary: false,
+      })
+    ) {
+      onUpsertDraft({
+        key,
+        kind: 'skill',
+        targetPath: selectedSkill.path,
+        displayPath: `${selectedSkill.slug} / ${activeRelPath}`,
+        scope: selectedSkill.scope,
+        slug: selectedSkill.slug,
+        relPath: activeRelPath,
+        content: nextContent,
+        baseContent: savedContent,
+        executable: nextExecutable,
+        baseExecutable: savedExecutable,
+        updatedAt: Date.now(),
+      });
+    } else {
+      onRemoveDraft(key);
+    }
+  };
 
   const handleSave = async () => {
     if (!selectedSkill || !canEdit || saving || activeFileMeta?.is_binary || !dirty) return;
@@ -178,6 +258,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
       });
       setSavedContent(content);
       setSavedExecutable(executable);
+      onRemoveDraft(makeSkillDraftKey(selectedSkill.scope, selectedSkill.slug, activeRelPath));
       setWarnings(res.lint_warnings || []);
       notify(`已保存并提交 ${selectedSkill.slug}/${activeRelPath} (${res.commit_sha.slice(0, 8)})`);
       await loadSkills();
@@ -195,9 +276,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     const nextVis = selectedSkill.visibility === 'public' ? 'private' : 'public';
     try {
       await api.setVisibility(selectedSkill.path, nextVis);
+      onRemoveDraft(makeSkillDraftKey(selectedSkill.scope, selectedSkill.slug, 'SKILL.md'));
       notify(`已将 ${selectedSkill.slug} 设为 ${nextVis === 'public' ? '公开' : '私有'}`);
       await loadSkills();
-      await loadSkillBundle(selectedSkill, activeRelPath);
+      await loadSkillBundle(selectedSkill, activeRelPath, 'SKILL.md');
     } catch (err) {
       notify(`切换可见性失败: ${(err as Error).message}`);
     }
@@ -293,8 +375,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   const handleDeleteCurrentFile = async () => {
     if (!selectedSkill || activeRelPath === 'SKILL.md') return;
     try {
-      await api.deleteSkillFile(selectedSkill.slug, activeRelPath, selectedSkill.scope);
-      notify(`已删除文件 ${activeRelPath}`);
+      const removedRel = activeRelPath;
+      await api.deleteSkillFile(selectedSkill.slug, removedRel, selectedSkill.scope);
+      onRemoveDraft(makeSkillDraftKey(selectedSkill.scope, selectedSkill.slug, removedRel));
+      notify(`已删除文件 ${removedRel}`);
       await loadSkillBundle(selectedSkill, 'SKILL.md');
     } catch (err) {
       notify(`删除文件失败: ${(err as Error).message}`);
@@ -324,6 +408,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     if (!selectedSkill) return;
     try {
       await api.deleteDocument(selectedSkill.path);
+      onRemoveDraftsByPrefix(`skill:${selectedSkill.scope}:${selectedSkill.slug}:`);
       setDeleteSkillOpen(false);
       notify(`已删除 Skill ${selectedSkill.slug}`);
       onSelectPath('');
@@ -336,6 +421,27 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   const personalSkills = skills.filter((s) => s.scope === 'personal');
   const externalSkills = skills.filter((s) => s.scope === 'external');
   const isMarkdownFile = activeRelPath.toLowerCase().endsWith('.md');
+
+  const dirtySkillKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of Object.values(drafts)) {
+      if (d.kind === 'skill' && d.scope && d.slug) {
+        set.add(`${d.scope}:${d.slug}`);
+      }
+    }
+    return set;
+  }, [drafts]);
+
+  const dirtyRelPaths = useMemo(() => {
+    const set = new Set<string>();
+    if (!selectedSkill) return set;
+    for (const d of Object.values(drafts)) {
+      if (d.kind === 'skill' && d.scope === selectedSkill.scope && d.slug === selectedSkill.slug && d.relPath) {
+        set.add(d.relPath);
+      }
+    }
+    return set;
+  }, [drafts, selectedSkill]);
 
   return (
     <div style={{ display: 'contents' }}>
@@ -366,7 +472,8 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                 {s.visibility === 'public' ? <Globe size={12} /> : <Lock size={12} />}
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.slug}</span>
               </span>
-              <span style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                {dirtySkillKeys.has(`${s.scope}:${s.slug}`) && <span className="dirty-dot" title="有未保存修改" />}
                 <span className={`badge ${s.delivery === 'mcp-only' ? 'warn' : 'ok'}`}>
                   {s.delivery === 'mcp-only' ? 'mcp' : 'local'}
                 </span>
@@ -394,7 +501,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                 {s.visibility === 'public' ? <Globe size={12} /> : <Lock size={12} />}
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.slug}</span>
               </span>
-              <span className="badge accent">ext</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                {dirtySkillKeys.has(`${s.scope}:${s.slug}`) && <span className="dirty-dot" title="有未保存修改" />}
+                <span className="badge accent">ext</span>
+              </span>
             </button>
           ))}
         </div>
@@ -432,7 +542,11 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                     <input
                       type="checkbox"
                       checked={executable}
-                      onChange={(e) => setExecutable(e.target.checked)}
+                      onChange={(e) => {
+                        const nextExec = e.target.checked;
+                        setExecutable(nextExec);
+                        syncSkillDraft(content, nextExec);
+                      }}
                     />
                     可执行 (+x)
                   </label>
@@ -448,7 +562,11 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                         const f = e.target.files?.[0];
                         if (f) {
                           const url = await handleUploadImageForMarkdown(f);
-                          if (url) setContent((prev) => `${prev}\n![${f.name}](${url})\n`);
+                          if (url) {
+                            const next = `${content}\n![${f.name}](${url})\n`;
+                            setContent(next);
+                            syncSkillDraft(next, executable);
+                          }
                         }
                         e.target.value = '';
                       }}
@@ -554,7 +672,12 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                   )}
                 </div>
 
-                <SkillFileTree files={files} activeRelPath={activeRelPath} onSelect={(rel) => void switchBundleFile(rel)} />
+                <SkillFileTree
+                  files={files}
+                  activeRelPath={activeRelPath}
+                  dirtyRelPaths={dirtyRelPaths}
+                  onSelect={(rel) => void switchBundleFile(rel)}
+                />
 
                 {canEdit && activeRelPath !== 'SKILL.md' && (
                   <div style={{ padding: '6px 8px', borderTop: '1px solid var(--border-subtle)' }}>
@@ -631,7 +754,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                   <div className="editor-column">
                     <CodeEditor
                       value={content}
-                      onChange={setContent}
+                      onChange={(val) => {
+                        setContent(val);
+                        syncSkillDraft(val, executable);
+                      }}
                       onSave={() => void handleSave()}
                       onUploadFile={canEdit && isMarkdownFile ? handleUploadImageForMarkdown : undefined}
                       filename={activeRelPath}

@@ -169,6 +169,7 @@ dialog.kb-dialog::backdrop {
 }
 
 .rail-btn {
+  position: relative;
   width: 40px;
   height: 40px;
   border: 0;
@@ -179,6 +180,17 @@ dialog.kb-dialog::backdrop {
   place-items: center;
   cursor: pointer;
   transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.rail-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--warn);
+  box-shadow: 0 0 0 2px var(--bg-surface);
 }
 
 .rail-btn:hover {
@@ -321,6 +333,37 @@ dialog.kb-dialog::backdrop {
 
 .btn-danger:hover:not(:disabled) {
   background: var(--err-soft);
+}
+
+.btn-warn {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.btn-warn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+
+.dirty-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--warn);
+  flex-shrink: 0;
+}
+
+.draft-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-app);
 }
 
 .btn-icon {
