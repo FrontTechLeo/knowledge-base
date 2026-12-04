@@ -30,6 +30,8 @@ type KnowledgeBaseServiceService interface {
 	UpsertDocument(ctx context.Context, req *UpsertDocumentRequest) (*UpsertDocumentResponse, error)
 
 	DeleteDocument(ctx context.Context, req *DeleteDocumentRequest) (*DeleteDocumentResponse, error)
+
+	SetDocumentVisibility(ctx context.Context, req *SetDocumentVisibilityRequest) (*SetDocumentVisibilityResponse, error)
 	// ListSkillFiles Skill Multi-File & Tag Management
 	ListSkillFiles(ctx context.Context, req *ListSkillFilesRequest) (*ListSkillFilesResponse, error)
 
@@ -64,6 +66,26 @@ type KnowledgeBaseServiceService interface {
 	SyncExternalSkill(ctx context.Context, req *SyncExternalSkillRequest) (*SyncExternalSkillResponse, error)
 
 	ForkExternalSkill(ctx context.Context, req *ForkExternalSkillRequest) (*ForkExternalSkillResponse, error)
+	// AuthenticateUser Auth, Users & API Tokens
+	AuthenticateUser(ctx context.Context, req *AuthenticateUserRequest) (*AuthenticateUserResponse, error)
+
+	GetUserByID(ctx context.Context, req *GetUserByIDRequest) (*GetUserByIDResponse, error)
+
+	ValidateAPIToken(ctx context.Context, req *ValidateAPITokenRequest) (*ValidateAPITokenResponse, error)
+
+	ListUsers(ctx context.Context, req *ListUsersRequest) (*ListUsersResponse, error)
+
+	CreateUser(ctx context.Context, req *CreateUserRequest) (*CreateUserResponse, error)
+
+	UpdateUser(ctx context.Context, req *UpdateUserRequest) (*UpdateUserResponse, error)
+
+	ChangeOwnPassword(ctx context.Context, req *ChangeOwnPasswordRequest) (*ChangeOwnPasswordResponse, error)
+
+	ListAPITokens(ctx context.Context, req *ListAPITokensRequest) (*ListAPITokensResponse, error)
+
+	CreateAPIToken(ctx context.Context, req *CreateAPITokenRequest) (*CreateAPITokenResponse, error)
+
+	RevokeAPIToken(ctx context.Context, req *RevokeAPITokenRequest) (*RevokeAPITokenResponse, error)
 	// ReindexAll Admin & Audit
 	ReindexAll(ctx context.Context, req *ReindexAllRequest) (*ReindexAllResponse, error)
 
@@ -170,6 +192,24 @@ func KnowledgeBaseServiceService_DeleteDocument_Handler(svr interface{}, ctx con
 	}
 	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
 		return svr.(KnowledgeBaseServiceService).DeleteDocument(ctx, reqbody.(*DeleteDocumentRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_SetDocumentVisibility_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &SetDocumentVisibilityRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).SetDocumentVisibility(ctx, reqbody.(*SetDocumentVisibilityRequest))
 	}
 
 	var rsp interface{}
@@ -486,6 +526,186 @@ func KnowledgeBaseServiceService_ForkExternalSkill_Handler(svr interface{}, ctx 
 	return rsp, nil
 }
 
+func KnowledgeBaseServiceService_AuthenticateUser_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &AuthenticateUserRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).AuthenticateUser(ctx, reqbody.(*AuthenticateUserRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_GetUserByID_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &GetUserByIDRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).GetUserByID(ctx, reqbody.(*GetUserByIDRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_ValidateAPIToken_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &ValidateAPITokenRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).ValidateAPIToken(ctx, reqbody.(*ValidateAPITokenRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_ListUsers_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &ListUsersRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).ListUsers(ctx, reqbody.(*ListUsersRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_CreateUser_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &CreateUserRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).CreateUser(ctx, reqbody.(*CreateUserRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_UpdateUser_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &UpdateUserRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).UpdateUser(ctx, reqbody.(*UpdateUserRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_ChangeOwnPassword_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &ChangeOwnPasswordRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).ChangeOwnPassword(ctx, reqbody.(*ChangeOwnPasswordRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_ListAPITokens_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &ListAPITokensRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).ListAPITokens(ctx, reqbody.(*ListAPITokensRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_CreateAPIToken_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &CreateAPITokenRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).CreateAPIToken(ctx, reqbody.(*CreateAPITokenRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func KnowledgeBaseServiceService_RevokeAPIToken_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
+	req := &RevokeAPITokenRequest{}
+	filters, err := f(req)
+	if err != nil {
+		return nil, err
+	}
+	handleFunc := func(ctx context.Context, reqbody interface{}) (interface{}, error) {
+		return svr.(KnowledgeBaseServiceService).RevokeAPIToken(ctx, reqbody.(*RevokeAPITokenRequest))
+	}
+
+	var rsp interface{}
+	rsp, err = filters.Filter(ctx, req, handleFunc)
+	if err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
 func KnowledgeBaseServiceService_ReindexAll_Handler(svr interface{}, ctx context.Context, f server.FilterFunc) (interface{}, error) {
 	req := &ReindexAllRequest{}
 	filters, err := f(req)
@@ -570,6 +790,10 @@ var KnowledgeBaseServiceServer_ServiceDesc = server.ServiceDesc{
 			Func: KnowledgeBaseServiceService_DeleteDocument_Handler,
 		},
 		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/SetDocumentVisibility",
+			Func: KnowledgeBaseServiceService_SetDocumentVisibility_Handler,
+		},
+		{
 			Name: "/trpc.kb.v1.KnowledgeBaseService/ListSkillFiles",
 			Func: KnowledgeBaseServiceService_ListSkillFiles_Handler,
 		},
@@ -638,6 +862,46 @@ var KnowledgeBaseServiceServer_ServiceDesc = server.ServiceDesc{
 			Func: KnowledgeBaseServiceService_ForkExternalSkill_Handler,
 		},
 		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/AuthenticateUser",
+			Func: KnowledgeBaseServiceService_AuthenticateUser_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/GetUserByID",
+			Func: KnowledgeBaseServiceService_GetUserByID_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/ValidateAPIToken",
+			Func: KnowledgeBaseServiceService_ValidateAPIToken_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/ListUsers",
+			Func: KnowledgeBaseServiceService_ListUsers_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/CreateUser",
+			Func: KnowledgeBaseServiceService_CreateUser_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/UpdateUser",
+			Func: KnowledgeBaseServiceService_UpdateUser_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/ChangeOwnPassword",
+			Func: KnowledgeBaseServiceService_ChangeOwnPassword_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/ListAPITokens",
+			Func: KnowledgeBaseServiceService_ListAPITokens_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/CreateAPIToken",
+			Func: KnowledgeBaseServiceService_CreateAPIToken_Handler,
+		},
+		{
+			Name: "/trpc.kb.v1.KnowledgeBaseService/RevokeAPIToken",
+			Func: KnowledgeBaseServiceService_RevokeAPIToken_Handler,
+		},
+		{
 			Name: "/trpc.kb.v1.KnowledgeBaseService/ReindexAll",
 			Func: KnowledgeBaseServiceService_ReindexAll_Handler,
 		},
@@ -682,6 +946,9 @@ func (s *UnimplementedKnowledgeBaseService) UpsertDocument(ctx context.Context, 
 }
 func (s *UnimplementedKnowledgeBaseService) DeleteDocument(ctx context.Context, req *DeleteDocumentRequest) (*DeleteDocumentResponse, error) {
 	return nil, errors.New("rpc DeleteDocument of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) SetDocumentVisibility(ctx context.Context, req *SetDocumentVisibilityRequest) (*SetDocumentVisibilityResponse, error) {
+	return nil, errors.New("rpc SetDocumentVisibility of service KnowledgeBaseService is not implemented")
 }
 
 // ListSkillFiles Skill Multi-File & Tag Management
@@ -747,6 +1014,38 @@ func (s *UnimplementedKnowledgeBaseService) ForkExternalSkill(ctx context.Contex
 	return nil, errors.New("rpc ForkExternalSkill of service KnowledgeBaseService is not implemented")
 }
 
+// AuthenticateUser Auth, Users & API Tokens
+func (s *UnimplementedKnowledgeBaseService) AuthenticateUser(ctx context.Context, req *AuthenticateUserRequest) (*AuthenticateUserResponse, error) {
+	return nil, errors.New("rpc AuthenticateUser of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) GetUserByID(ctx context.Context, req *GetUserByIDRequest) (*GetUserByIDResponse, error) {
+	return nil, errors.New("rpc GetUserByID of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) ValidateAPIToken(ctx context.Context, req *ValidateAPITokenRequest) (*ValidateAPITokenResponse, error) {
+	return nil, errors.New("rpc ValidateAPIToken of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) ListUsers(ctx context.Context, req *ListUsersRequest) (*ListUsersResponse, error) {
+	return nil, errors.New("rpc ListUsers of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) CreateUser(ctx context.Context, req *CreateUserRequest) (*CreateUserResponse, error) {
+	return nil, errors.New("rpc CreateUser of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) UpdateUser(ctx context.Context, req *UpdateUserRequest) (*UpdateUserResponse, error) {
+	return nil, errors.New("rpc UpdateUser of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) ChangeOwnPassword(ctx context.Context, req *ChangeOwnPasswordRequest) (*ChangeOwnPasswordResponse, error) {
+	return nil, errors.New("rpc ChangeOwnPassword of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) ListAPITokens(ctx context.Context, req *ListAPITokensRequest) (*ListAPITokensResponse, error) {
+	return nil, errors.New("rpc ListAPITokens of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) CreateAPIToken(ctx context.Context, req *CreateAPITokenRequest) (*CreateAPITokenResponse, error) {
+	return nil, errors.New("rpc CreateAPIToken of service KnowledgeBaseService is not implemented")
+}
+func (s *UnimplementedKnowledgeBaseService) RevokeAPIToken(ctx context.Context, req *RevokeAPITokenRequest) (*RevokeAPITokenResponse, error) {
+	return nil, errors.New("rpc RevokeAPIToken of service KnowledgeBaseService is not implemented")
+}
+
 // ReindexAll Admin & Audit
 func (s *UnimplementedKnowledgeBaseService) ReindexAll(ctx context.Context, req *ReindexAllRequest) (*ReindexAllResponse, error) {
 	return nil, errors.New("rpc ReindexAll of service KnowledgeBaseService is not implemented")
@@ -777,6 +1076,8 @@ type KnowledgeBaseServiceClientProxy interface {
 	UpsertDocument(ctx context.Context, req *UpsertDocumentRequest, opts ...client.Option) (rsp *UpsertDocumentResponse, err error)
 
 	DeleteDocument(ctx context.Context, req *DeleteDocumentRequest, opts ...client.Option) (rsp *DeleteDocumentResponse, err error)
+
+	SetDocumentVisibility(ctx context.Context, req *SetDocumentVisibilityRequest, opts ...client.Option) (rsp *SetDocumentVisibilityResponse, err error)
 	// ListSkillFiles Skill Multi-File & Tag Management
 	ListSkillFiles(ctx context.Context, req *ListSkillFilesRequest, opts ...client.Option) (rsp *ListSkillFilesResponse, err error)
 
@@ -811,6 +1112,26 @@ type KnowledgeBaseServiceClientProxy interface {
 	SyncExternalSkill(ctx context.Context, req *SyncExternalSkillRequest, opts ...client.Option) (rsp *SyncExternalSkillResponse, err error)
 
 	ForkExternalSkill(ctx context.Context, req *ForkExternalSkillRequest, opts ...client.Option) (rsp *ForkExternalSkillResponse, err error)
+	// AuthenticateUser Auth, Users & API Tokens
+	AuthenticateUser(ctx context.Context, req *AuthenticateUserRequest, opts ...client.Option) (rsp *AuthenticateUserResponse, err error)
+
+	GetUserByID(ctx context.Context, req *GetUserByIDRequest, opts ...client.Option) (rsp *GetUserByIDResponse, err error)
+
+	ValidateAPIToken(ctx context.Context, req *ValidateAPITokenRequest, opts ...client.Option) (rsp *ValidateAPITokenResponse, err error)
+
+	ListUsers(ctx context.Context, req *ListUsersRequest, opts ...client.Option) (rsp *ListUsersResponse, err error)
+
+	CreateUser(ctx context.Context, req *CreateUserRequest, opts ...client.Option) (rsp *CreateUserResponse, err error)
+
+	UpdateUser(ctx context.Context, req *UpdateUserRequest, opts ...client.Option) (rsp *UpdateUserResponse, err error)
+
+	ChangeOwnPassword(ctx context.Context, req *ChangeOwnPasswordRequest, opts ...client.Option) (rsp *ChangeOwnPasswordResponse, err error)
+
+	ListAPITokens(ctx context.Context, req *ListAPITokensRequest, opts ...client.Option) (rsp *ListAPITokensResponse, err error)
+
+	CreateAPIToken(ctx context.Context, req *CreateAPITokenRequest, opts ...client.Option) (rsp *CreateAPITokenResponse, err error)
+
+	RevokeAPIToken(ctx context.Context, req *RevokeAPITokenRequest, opts ...client.Option) (rsp *RevokeAPITokenResponse, err error)
 	// ReindexAll Admin & Audit
 	ReindexAll(ctx context.Context, req *ReindexAllRequest, opts ...client.Option) (rsp *ReindexAllResponse, err error)
 
@@ -942,6 +1263,26 @@ func (c *KnowledgeBaseServiceClientProxyImpl) DeleteDocument(ctx context.Context
 	callopts = append(callopts, c.opts...)
 	callopts = append(callopts, opts...)
 	rsp := &DeleteDocumentResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) SetDocumentVisibility(ctx context.Context, req *SetDocumentVisibilityRequest, opts ...client.Option) (*SetDocumentVisibilityResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/SetDocumentVisibility")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("SetDocumentVisibility")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &SetDocumentVisibilityResponse{}
 	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
 		return nil, err
 	}
@@ -1282,6 +1623,206 @@ func (c *KnowledgeBaseServiceClientProxyImpl) ForkExternalSkill(ctx context.Cont
 	callopts = append(callopts, c.opts...)
 	callopts = append(callopts, opts...)
 	rsp := &ForkExternalSkillResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) AuthenticateUser(ctx context.Context, req *AuthenticateUserRequest, opts ...client.Option) (*AuthenticateUserResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/AuthenticateUser")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("AuthenticateUser")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &AuthenticateUserResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) GetUserByID(ctx context.Context, req *GetUserByIDRequest, opts ...client.Option) (*GetUserByIDResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/GetUserByID")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("GetUserByID")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &GetUserByIDResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) ValidateAPIToken(ctx context.Context, req *ValidateAPITokenRequest, opts ...client.Option) (*ValidateAPITokenResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/ValidateAPIToken")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("ValidateAPIToken")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &ValidateAPITokenResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) ListUsers(ctx context.Context, req *ListUsersRequest, opts ...client.Option) (*ListUsersResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/ListUsers")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("ListUsers")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &ListUsersResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) CreateUser(ctx context.Context, req *CreateUserRequest, opts ...client.Option) (*CreateUserResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/CreateUser")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("CreateUser")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &CreateUserResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) UpdateUser(ctx context.Context, req *UpdateUserRequest, opts ...client.Option) (*UpdateUserResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/UpdateUser")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("UpdateUser")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &UpdateUserResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) ChangeOwnPassword(ctx context.Context, req *ChangeOwnPasswordRequest, opts ...client.Option) (*ChangeOwnPasswordResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/ChangeOwnPassword")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("ChangeOwnPassword")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &ChangeOwnPasswordResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) ListAPITokens(ctx context.Context, req *ListAPITokensRequest, opts ...client.Option) (*ListAPITokensResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/ListAPITokens")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("ListAPITokens")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &ListAPITokensResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) CreateAPIToken(ctx context.Context, req *CreateAPITokenRequest, opts ...client.Option) (*CreateAPITokenResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/CreateAPIToken")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("CreateAPIToken")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &CreateAPITokenResponse{}
+	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
+		return nil, err
+	}
+	return rsp, nil
+}
+
+func (c *KnowledgeBaseServiceClientProxyImpl) RevokeAPIToken(ctx context.Context, req *RevokeAPITokenRequest, opts ...client.Option) (*RevokeAPITokenResponse, error) {
+	ctx, msg := codec.WithCloneMessage(ctx)
+	defer codec.PutBackMessage(msg)
+	msg.WithClientRPCName("/trpc.kb.v1.KnowledgeBaseService/RevokeAPIToken")
+	msg.WithCalleeServiceName(KnowledgeBaseServiceServer_ServiceDesc.ServiceName)
+	msg.WithCalleeApp("kb")
+	msg.WithCalleeServer("v1")
+	msg.WithCalleeService("KnowledgeBaseService")
+	msg.WithCalleeMethod("RevokeAPIToken")
+	msg.WithSerializationType(codec.SerializationTypePB)
+	callopts := make([]client.Option, 0, len(c.opts)+len(opts))
+	callopts = append(callopts, c.opts...)
+	callopts = append(callopts, opts...)
+	rsp := &RevokeAPITokenResponse{}
 	if err := c.client.Invoke(ctx, req, rsp, callopts...); err != nil {
 		return nil, err
 	}

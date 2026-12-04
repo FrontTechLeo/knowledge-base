@@ -19,6 +19,7 @@ type manifestResponse struct {
 	Skills      []struct {
 		Slug        string `json:"slug"`
 		Scope       string `json:"scope"`
+		Visibility  string `json:"visibility"`
 		Description string `json:"description"`
 		VersionTag  string `json:"version_tag"`
 		BundleHash  string `json:"bundle_hash"`
@@ -32,13 +33,13 @@ type managedState struct {
 
 func main() {
 	baseURL := flag.String("url", envOr("KB_URL", "http://127.0.0.1:3800"), "Knowledge Base base URL")
-	token := flag.String("token", os.Getenv("KB_AUTH_TOKEN"), "Optional Bearer auth token")
+	token := flag.String("token", os.Getenv("KB_AUTH_TOKEN"), "Personal Access Token (optional; omit to pull public skills only)")
 	agentsDir := flag.String("agents-dir", filepath.Join(homeDir(), ".agents", "skills"), "Shared agents skills root (~/.agents/skills)")
 	geminiDir := flag.String("gemini-dir", filepath.Join(homeDir(), ".gemini", "config", "skills"), "Antigravity skills root (~/.gemini/config/skills)")
 	dryRun := flag.Bool("dry-run", false, "Print manifest without modifying local directories")
 	flag.Parse()
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Timeout: 60 * time.Second}
 	manifestURL := strings.TrimRight(*baseURL, "/") + "/api/skills/manifest"
 	req, _ := http.NewRequest(http.MethodGet, manifestURL, nil)
 	if *token != "" {
@@ -54,15 +55,29 @@ func main() {
 		fatalf("manifest HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 
+	identity := resp.Header.Get("X-KB-Identity")
+	if identity == "" {
+		if *token != "" {
+			identity = "token authenticated (public + private)"
+		} else {
+			identity = "anonymous (public skills only)"
+		}
+	}
+
 	var manifest manifestResponse
 	if err := json.NewDecoder(resp.Body).Decode(&manifest); err != nil {
 		fatalf("decode manifest failed: %v", err)
 	}
 
 	if *dryRun {
-		fmt.Printf("Found %d local skills on %s:\n", len(manifest.Skills), *baseURL)
+		fmt.Printf("Identity: %s\n", identity)
+		fmt.Printf("Found %d local skill(s) on %s:\n", len(manifest.Skills), *baseURL)
 		for _, s := range manifest.Skills {
-			fmt.Printf("  - %s (%s) [%s]\n", s.Slug, s.Scope, short(s.BundleHash))
+			vis := s.Visibility
+			if vis == "" {
+				vis = "private"
+			}
+			fmt.Printf("  - %s (%s, %s) [%s]\n", s.Slug, s.Scope, vis, short(s.BundleHash))
 		}
 		return
 	}
@@ -89,7 +104,6 @@ func main() {
 		fatalf("create %s: %v", *geminiDir, err)
 	}
 
-	// Read previous managed slugs so stale KB-managed skills are pruned while manual skills stay untouched.
 	statePath := filepath.Join(*agentsDir, ".kb-managed.json")
 	prevManaged := loadManagedState(statePath)
 	nextManaged := map[string]bool{}
@@ -97,16 +111,14 @@ func main() {
 		nextManaged[s.Slug] = true
 	}
 
-	// Remove previously managed skills that are no longer in local bundle (deleted or switched to mcp-only).
 	for _, oldSlug := range prevManaged.Slugs {
 		if !nextManaged[oldSlug] {
 			_ = os.RemoveAll(filepath.Join(*agentsDir, oldSlug))
 			_ = os.RemoveAll(filepath.Join(*geminiDir, oldSlug))
-			fmt.Printf("[-] Removed %s (deleted or mcp-only)\n", oldSlug)
+			fmt.Printf("[-] Removed %s (deleted, mcp-only, or private without token)\n", oldSlug)
 		}
 	}
 
-	// Stage extraction into temporary directory per slug to avoid partial updates.
 	tmpRoot, err := os.MkdirTemp("", "kb-sync-*")
 	if err != nil {
 		fatalf("create temp dir: %v", err)
@@ -165,6 +177,7 @@ func main() {
 		_ = os.Chmod(target, mode)
 	}
 
+	fmt.Printf("Identity: %s\n", identity)
 	var finalSlugs []string
 	for _, s := range manifest.Skills {
 		finalSlugs = append(finalSlugs, s.Slug)
@@ -177,7 +190,6 @@ func main() {
 			}
 		}
 
-		// Maintain symlink in ~/.gemini/config/skills/<slug> -> ~/.agents/skills/<slug>
 		gemLink := filepath.Join(*geminiDir, s.Slug)
 		if info, err := os.Lstat(gemLink); err == nil {
 			if info.Mode()&os.ModeSymlink != 0 {
@@ -187,19 +199,18 @@ func main() {
 			}
 		}
 		if err := os.Symlink(dstSlugDir, gemLink); err != nil {
-			// Fallback to copy if symlinks are unsupported
 			if err2 := copyDir(dstSlugDir, gemLink); err2 != nil {
 				fatalf("link %s: %v", gemLink, err2)
 			}
 		}
-		fmt.Printf("[+] Synced %s (%s) -> %s & %s\n", s.Slug, s.Scope, dstSlugDir, gemLink)
+		fmt.Printf("[+] Synced %s (%s, %s) -> %s & %s\n", s.Slug, s.Scope, s.Visibility, dstSlugDir, gemLink)
 	}
 
 	saveManagedState(statePath, managedState{
 		Slugs:     finalSlugs,
 		UpdatedAt: time.Now().Format(time.RFC3339),
 	})
-	fmt.Printf("Done: %d local skill(s) synced. (mcp-only skills skipped intentionally)\n", len(finalSlugs))
+	fmt.Printf("Done: %d local skill(s) synced.\n", len(finalSlugs))
 }
 
 func loadManagedState(path string) managedState {

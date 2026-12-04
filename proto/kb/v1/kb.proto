@@ -13,6 +13,7 @@ service KnowledgeBaseService {
   rpc GetDocument(GetDocumentRequest) returns (GetDocumentResponse);
   rpc UpsertDocument(UpsertDocumentRequest) returns (UpsertDocumentResponse);
   rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse);
+  rpc SetDocumentVisibility(SetDocumentVisibilityRequest) returns (SetDocumentVisibilityResponse);
 
   // Skill Multi-File & Tag Management
   rpc ListSkillFiles(ListSkillFilesRequest) returns (ListSkillFilesResponse);
@@ -43,6 +44,18 @@ service KnowledgeBaseService {
   rpc SyncExternalSkill(SyncExternalSkillRequest) returns (SyncExternalSkillResponse);
   rpc ForkExternalSkill(ForkExternalSkillRequest) returns (ForkExternalSkillResponse);
 
+  // Auth, Users & API Tokens
+  rpc AuthenticateUser(AuthenticateUserRequest) returns (AuthenticateUserResponse);
+  rpc GetUserByID(GetUserByIDRequest) returns (GetUserByIDResponse);
+  rpc ValidateAPIToken(ValidateAPITokenRequest) returns (ValidateAPITokenResponse);
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+  rpc ChangeOwnPassword(ChangeOwnPasswordRequest) returns (ChangeOwnPasswordResponse);
+  rpc ListAPITokens(ListAPITokensRequest) returns (ListAPITokensResponse);
+  rpc CreateAPIToken(CreateAPITokenRequest) returns (CreateAPITokenResponse);
+  rpc RevokeAPIToken(RevokeAPITokenRequest) returns (RevokeAPITokenResponse);
+
   // Admin & Audit
   rpc ReindexAll(ReindexAllRequest) returns (ReindexAllResponse);
   rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse);
@@ -65,7 +78,7 @@ message HealthResponse {
 }
 
 message LintWarning {
-  string level = 1; // error | warning | info
+  string level = 1;
   string code = 2;
   string message = 3;
   int32 line = 4;
@@ -74,10 +87,10 @@ message LintWarning {
 message Document {
   int64 id = 1;
   string path = 2;
-  string kind = 3; // skill | kb
+  string kind = 3;
   string slug = 4;
-  string scope = 5; // personal | external | knowledge
-  string delivery = 6; // local | mcp-only
+  string scope = 5;
+  string delivery = 6;
   string title = 7;
   string description = 8;
   repeated string tags = 9;
@@ -88,12 +101,15 @@ message Document {
   string git_sha = 14;
   string version_tag = 15;
   string updated_at = 16;
+  int64 owner_id = 17;
+  string owner_name = 18;
+  string visibility = 19; // public | private
 }
 
 message TreeNode {
   string name = 1;
   string path = 2;
-  string node_type = 3; // dir | skill | doc
+  string node_type = 3;
   string kind = 4;
   string scope = 5;
   string slug = 6;
@@ -103,11 +119,15 @@ message TreeNode {
   repeated string tags = 10;
   int32 lint_count = 11;
   repeated TreeNode children = 12;
+  string visibility = 13;
+  int64 owner_id = 14;
+  string owner_name = 15;
 }
 
 message GetTreeRequest {
   string path = 1;
   int32 depth = 2;
+  bool public_only = 3;
 }
 
 message GetTreeResponse {
@@ -121,6 +141,7 @@ message ListDocumentsRequest {
   string scope = 2;
   string tag = 3;
   string prefix = 4;
+  bool public_only = 5;
 }
 
 message ListDocumentsResponse {
@@ -131,6 +152,7 @@ message GetDocumentRequest {
   string path = 1;
   string slug = 2;
   string section = 3;
+  bool public_only = 4;
 }
 
 message GetDocumentResponse {
@@ -142,6 +164,9 @@ message UpsertDocumentRequest {
   string content_md = 2;
   string commit_message = 3;
   string actor = 4;
+  string visibility = 5;
+  int64 owner_id = 6;
+  string owner_name = 7;
 }
 
 message UpsertDocumentResponse {
@@ -160,6 +185,19 @@ message DeleteDocumentResponse {
   string commit_sha = 2;
 }
 
+message SetDocumentVisibilityRequest {
+  string path = 1;
+  string visibility = 2;
+  string actor = 3;
+  int64 actor_user_id = 4;
+  string actor_role = 5;
+}
+
+message SetDocumentVisibilityResponse {
+  Document document = 1;
+  string commit_sha = 2;
+}
+
 message SkillFile {
   string skill_slug = 1;
   string scope = 2;
@@ -170,11 +208,17 @@ message SkillFile {
   bool executable = 7;
   string content = 8;
   string updated_at = 9;
+  bytes raw_content = 10;
+  bool is_binary = 11;
+  string content_type = 12;
+  string storage_mode = 13; // git | minio
+  string storage_key = 14;
 }
 
 message ListSkillFilesRequest {
   string slug = 1;
   string scope = 2;
+  bool public_only = 3;
 }
 
 message ListSkillFilesResponse {
@@ -186,6 +230,7 @@ message GetSkillFileRequest {
   string slug = 1;
   string scope = 2;
   string rel_path = 3;
+  bool public_only = 4;
 }
 
 message GetSkillFileResponse {
@@ -200,6 +245,11 @@ message UpsertSkillFileRequest {
   bool executable = 5;
   string commit_message = 6;
   string actor = 7;
+  bytes raw_content = 8;
+  bool is_binary = 9;
+  string content_type = 10;
+  int64 owner_id = 11;
+  string owner_name = 12;
 }
 
 message UpsertSkillFileResponse {
@@ -241,6 +291,7 @@ message SearchDocumentsRequest {
   string tag = 4;
   string domain = 5;
   int32 top_k = 6;
+  bool public_only = 7;
 }
 
 message SearchHit {
@@ -251,7 +302,7 @@ message SearchHit {
 
 message SearchDocumentsResponse {
   repeated SearchHit hits = 1;
-  string mode = 2; // ngram | like
+  string mode = 2;
 }
 
 message GitCommit {
@@ -311,10 +362,12 @@ message SkillBundleItem {
   string version_tag = 4;
   string bundle_hash = 5;
   repeated SkillBundleFile files = 6;
+  string visibility = 7;
 }
 
 message GetSkillBundleRequest {
   bool include_content = 1;
+  bool public_only = 2;
 }
 
 message GetSkillBundleResponse {
@@ -372,6 +425,8 @@ message ImportExternalSkillRequest {
   string subdir = 3;
   string slug = 4;
   string actor = 5;
+  int64 owner_id = 6;
+  string owner_name = 7;
 }
 
 message ImportExternalSkillResponse {
@@ -404,11 +459,134 @@ message ForkExternalSkillRequest {
   string slug = 1;
   string target_slug = 2;
   string actor = 3;
+  int64 owner_id = 4;
+  string owner_name = 5;
 }
 
 message ForkExternalSkillResponse {
   Document document = 1;
   string commit_sha = 2;
+}
+
+message UserInfo {
+  int64 id = 1;
+  string username = 2;
+  string display_name = 3;
+  string role = 4;   // admin | editor | viewer
+  string status = 5; // active | disabled
+  string created_at = 6;
+  string updated_at = 7;
+}
+
+message AuthenticateUserRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message AuthenticateUserResponse {
+  UserInfo user = 1;
+}
+
+message GetUserByIDRequest {
+  int64 id = 1;
+}
+
+message GetUserByIDResponse {
+  UserInfo user = 1;
+}
+
+message ValidateAPITokenRequest {
+  string raw_token = 1;
+}
+
+message ValidateAPITokenResponse {
+  UserInfo user = 1;
+  string scopes = 2; // read | read_write
+  int64 token_id = 3;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated UserInfo users = 1;
+}
+
+message CreateUserRequest {
+  string username = 1;
+  string display_name = 2;
+  string password = 3;
+  string role = 4;
+  string actor = 5;
+}
+
+message CreateUserResponse {
+  UserInfo user = 1;
+}
+
+message UpdateUserRequest {
+  int64 id = 1;
+  string display_name = 2;
+  string role = 3;
+  string status = 4;
+  string new_password = 5;
+  string actor = 6;
+}
+
+message UpdateUserResponse {
+  UserInfo user = 1;
+}
+
+message ChangeOwnPasswordRequest {
+  int64 user_id = 1;
+  string old_password = 2;
+  string new_password = 3;
+}
+
+message ChangeOwnPasswordResponse {
+  bool ok = 1;
+}
+
+message APITokenInfo {
+  int64 id = 1;
+  int64 user_id = 2;
+  string name = 3;
+  string token_prefix = 4;
+  string scopes = 5;
+  string expires_at = 6;
+  string last_used_at = 7;
+  string revoked_at = 8;
+  string created_at = 9;
+}
+
+message ListAPITokensRequest {
+  int64 user_id = 1;
+}
+
+message ListAPITokensResponse {
+  repeated APITokenInfo tokens = 1;
+}
+
+message CreateAPITokenRequest {
+  int64 user_id = 1;
+  string name = 2;
+  string scopes = 3;
+  int32 expires_days = 4;
+  string actor = 5;
+}
+
+message CreateAPITokenResponse {
+  APITokenInfo token = 1;
+  string plaintext_token = 2;
+}
+
+message RevokeAPITokenRequest {
+  int64 id = 1;
+  int64 user_id = 2;
+  string actor = 3;
+}
+
+message RevokeAPITokenResponse {
+  bool revoked = 1;
 }
 
 message ReindexAllRequest {

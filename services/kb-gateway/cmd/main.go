@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/redis/go-redis/v9"
 	trpc "trpc.group/trpc-go/trpc-go"
 	"trpc.group/trpc-go/trpc-go/client"
 	"trpc.group/trpc-go/trpc-go/log"
@@ -21,6 +22,8 @@ import (
 )
 
 func main() {
+	trpc.DefaultMaxFrameSize = 64 * 1024 * 1024
+
 	cfg := config.LoadFromEnv("kb-gateway")
 	_ = os.Setenv("KB_SERVICE_TARGET", cfg.KBServiceTarget)
 
@@ -47,9 +50,21 @@ func main() {
 		log.Fatalf("setup trpc clients failed: %v", err)
 	}
 
+	var rdb *redis.Client
+	if cfg.RedisAddr != "" {
+		rdb = redis.NewClient(&redis.Options{
+			Addr:     cfg.RedisAddr,
+			Password: cfg.RedisPassword,
+			DB:       cfg.RedisDB,
+		})
+		if err := rdb.Ping(context.Background()).Err(); err != nil {
+			log.Warnf("redis ping warning (%s): %v", cfg.RedisAddr, err)
+		}
+	}
+
 	kbClient := kbv1.NewKnowledgeBaseServiceClientProxy(client.WithTarget(cfg.KBServiceTarget))
 	mcpHandler := mcpserver.NewHandler(kbClient)
-	apiServer := httpapi.NewServer(cfg, kbClient, mcpHandler)
+	apiServer := httpapi.NewServer(cfg, kbClient, mcpHandler, rdb)
 
 	metricsMux := http.NewServeMux()
 	metricsMux.Handle("/metrics", promhttp.Handler())

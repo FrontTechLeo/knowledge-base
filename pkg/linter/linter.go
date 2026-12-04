@@ -16,7 +16,7 @@ var (
 
 // Warning represents a single lint finding on a SKILL.md or knowledge document.
 type Warning struct {
-	Level   string `json:"level"`   // error | warning | info
+	Level   string `json:"level"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Line    int32  `json:"line"`
@@ -29,6 +29,7 @@ type ParsedDoc struct {
 	Name           string
 	Description    string
 	Delivery       string // local | mcp-only
+	Visibility     string // public | private
 	Summary        string
 	Tags           []string
 	Body           string
@@ -42,6 +43,7 @@ func ParseMarkdown(content string, fallbackTitle string) ParsedDoc {
 	lines := strings.Split(normalized, "\n")
 	res := ParsedDoc{
 		Delivery:      "local",
+		Visibility:    "private",
 		LineCount:     int32(len(lines)),
 		Body:          normalized,
 		BodyStartLine: 1,
@@ -86,8 +88,47 @@ func ParseMarkdown(content string, fallbackTitle string) ParsedDoc {
 	if res.Delivery == "" {
 		res.Delivery = "local"
 	}
+	if res.Visibility != "public" {
+		res.Visibility = "private"
+	}
 
 	return res
+}
+
+// SetFrontmatterField updates or inserts a scalar key inside YAML frontmatter, creating frontmatter if absent.
+func SetFrontmatterField(content, key, value string) string {
+	normalized := strings.ReplaceAll(content, "\r\n", "\n")
+	if !strings.HasPrefix(normalized, "---\n") {
+		return fmt.Sprintf("---\n%s: %s\n---\n\n%s", key, value, normalized)
+	}
+	rest := normalized[4:]
+	idx := strings.Index(rest, "\n---\n")
+	suffix := ""
+	fmRaw := ""
+	if idx >= 0 {
+		fmRaw = rest[:idx]
+		suffix = rest[idx+5:]
+	} else if strings.HasSuffix(rest, "\n---") {
+		fmRaw = strings.TrimSuffix(rest, "\n---")
+		suffix = ""
+	} else {
+		return fmt.Sprintf("---\n%s: %s\n---\n\n%s", key, value, normalized)
+	}
+
+	lines := strings.Split(fmRaw, "\n")
+	replaced := false
+	prefix := key + ":"
+	for i, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), prefix) {
+			lines[i] = fmt.Sprintf("%s: %s", key, value)
+			replaced = true
+			break
+		}
+	}
+	if !replaced {
+		lines = append(lines, fmt.Sprintf("%s: %s", key, value))
+	}
+	return "---\n" + strings.Join(lines, "\n") + "\n---\n" + suffix
 }
 
 func parseFrontmatterYAML(raw string, out *ParsedDoc) {
@@ -106,6 +147,12 @@ func parseFrontmatterYAML(raw string, out *ParsedDoc) {
 	}
 	if v, ok := data["delivery"].(string); ok {
 		out.Delivery = strings.TrimSpace(strings.ToLower(v))
+	}
+	if v, ok := data["visibility"].(string); ok {
+		vis := strings.TrimSpace(strings.ToLower(v))
+		if vis == "public" || vis == "private" {
+			out.Visibility = vis
+		}
 	}
 	if v, ok := data["summary"].(string); ok {
 		out.Summary = strings.TrimSpace(v)

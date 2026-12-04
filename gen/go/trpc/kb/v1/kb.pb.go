@@ -188,7 +188,7 @@ func (x *HealthResponse) GetComponents() []*ComponentHealth {
 
 type LintWarning struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Level         string                 `protobuf:"bytes,1,opt,name=level,proto3" json:"level,omitempty"` // error | warning | info
+	Level         string                 `protobuf:"bytes,1,opt,name=level,proto3" json:"level,omitempty"`
 	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
 	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
 	Line          int32                  `protobuf:"varint,4,opt,name=line,proto3" json:"line,omitempty"`
@@ -258,10 +258,10 @@ type Document struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"` // skill | kb
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	Slug          string                 `protobuf:"bytes,4,opt,name=slug,proto3" json:"slug,omitempty"`
-	Scope         string                 `protobuf:"bytes,5,opt,name=scope,proto3" json:"scope,omitempty"`       // personal | external | knowledge
-	Delivery      string                 `protobuf:"bytes,6,opt,name=delivery,proto3" json:"delivery,omitempty"` // local | mcp-only
+	Scope         string                 `protobuf:"bytes,5,opt,name=scope,proto3" json:"scope,omitempty"`
+	Delivery      string                 `protobuf:"bytes,6,opt,name=delivery,proto3" json:"delivery,omitempty"`
 	Title         string                 `protobuf:"bytes,7,opt,name=title,proto3" json:"title,omitempty"`
 	Description   string                 `protobuf:"bytes,8,opt,name=description,proto3" json:"description,omitempty"`
 	Tags          []string               `protobuf:"bytes,9,rep,name=tags,proto3" json:"tags,omitempty"`
@@ -272,6 +272,9 @@ type Document struct {
 	GitSha        string                 `protobuf:"bytes,14,opt,name=git_sha,json=gitSha,proto3" json:"git_sha,omitempty"`
 	VersionTag    string                 `protobuf:"bytes,15,opt,name=version_tag,json=versionTag,proto3" json:"version_tag,omitempty"`
 	UpdatedAt     string                 `protobuf:"bytes,16,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	OwnerId       int64                  `protobuf:"varint,17,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	OwnerName     string                 `protobuf:"bytes,18,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
+	Visibility    string                 `protobuf:"bytes,19,opt,name=visibility,proto3" json:"visibility,omitempty"` // public | private
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -418,11 +421,32 @@ func (x *Document) GetUpdatedAt() string {
 	return ""
 }
 
+func (x *Document) GetOwnerId() int64 {
+	if x != nil {
+		return x.OwnerId
+	}
+	return 0
+}
+
+func (x *Document) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
+	}
+	return ""
+}
+
+func (x *Document) GetVisibility() string {
+	if x != nil {
+		return x.Visibility
+	}
+	return ""
+}
+
 type TreeNode struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	NodeType      string                 `protobuf:"bytes,3,opt,name=node_type,json=nodeType,proto3" json:"node_type,omitempty"` // dir | skill | doc
+	NodeType      string                 `protobuf:"bytes,3,opt,name=node_type,json=nodeType,proto3" json:"node_type,omitempty"`
 	Kind          string                 `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	Scope         string                 `protobuf:"bytes,5,opt,name=scope,proto3" json:"scope,omitempty"`
 	Slug          string                 `protobuf:"bytes,6,opt,name=slug,proto3" json:"slug,omitempty"`
@@ -432,6 +456,9 @@ type TreeNode struct {
 	Tags          []string               `protobuf:"bytes,10,rep,name=tags,proto3" json:"tags,omitempty"`
 	LintCount     int32                  `protobuf:"varint,11,opt,name=lint_count,json=lintCount,proto3" json:"lint_count,omitempty"`
 	Children      []*TreeNode            `protobuf:"bytes,12,rep,name=children,proto3" json:"children,omitempty"`
+	Visibility    string                 `protobuf:"bytes,13,opt,name=visibility,proto3" json:"visibility,omitempty"`
+	OwnerId       int64                  `protobuf:"varint,14,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	OwnerName     string                 `protobuf:"bytes,15,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -550,10 +577,32 @@ func (x *TreeNode) GetChildren() []*TreeNode {
 	return nil
 }
 
+func (x *TreeNode) GetVisibility() string {
+	if x != nil {
+		return x.Visibility
+	}
+	return ""
+}
+
+func (x *TreeNode) GetOwnerId() int64 {
+	if x != nil {
+		return x.OwnerId
+	}
+	return 0
+}
+
+func (x *TreeNode) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
+	}
+	return ""
+}
+
 type GetTreeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	Depth         int32                  `protobuf:"varint,2,opt,name=depth,proto3" json:"depth,omitempty"`
+	PublicOnly    bool                   `protobuf:"varint,3,opt,name=public_only,json=publicOnly,proto3" json:"public_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -600,6 +649,13 @@ func (x *GetTreeRequest) GetDepth() int32 {
 		return x.Depth
 	}
 	return 0
+}
+
+func (x *GetTreeRequest) GetPublicOnly() bool {
+	if x != nil {
+		return x.PublicOnly
+	}
+	return false
 }
 
 type GetTreeResponse struct {
@@ -668,6 +724,7 @@ type ListDocumentsRequest struct {
 	Scope         string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
 	Tag           string                 `protobuf:"bytes,3,opt,name=tag,proto3" json:"tag,omitempty"`
 	Prefix        string                 `protobuf:"bytes,4,opt,name=prefix,proto3" json:"prefix,omitempty"`
+	PublicOnly    bool                   `protobuf:"varint,5,opt,name=public_only,json=publicOnly,proto3" json:"public_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -730,6 +787,13 @@ func (x *ListDocumentsRequest) GetPrefix() string {
 	return ""
 }
 
+func (x *ListDocumentsRequest) GetPublicOnly() bool {
+	if x != nil {
+		return x.PublicOnly
+	}
+	return false
+}
+
 type ListDocumentsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Documents     []*Document            `protobuf:"bytes,1,rep,name=documents,proto3" json:"documents,omitempty"`
@@ -779,6 +843,7 @@ type GetDocumentRequest struct {
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	Slug          string                 `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
 	Section       string                 `protobuf:"bytes,3,opt,name=section,proto3" json:"section,omitempty"`
+	PublicOnly    bool                   `protobuf:"varint,4,opt,name=public_only,json=publicOnly,proto3" json:"public_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -834,6 +899,13 @@ func (x *GetDocumentRequest) GetSection() string {
 	return ""
 }
 
+func (x *GetDocumentRequest) GetPublicOnly() bool {
+	if x != nil {
+		return x.PublicOnly
+	}
+	return false
+}
+
 type GetDocumentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Document      *Document              `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
@@ -884,6 +956,9 @@ type UpsertDocumentRequest struct {
 	ContentMd     string                 `protobuf:"bytes,2,opt,name=content_md,json=contentMd,proto3" json:"content_md,omitempty"`
 	CommitMessage string                 `protobuf:"bytes,3,opt,name=commit_message,json=commitMessage,proto3" json:"commit_message,omitempty"`
 	Actor         string                 `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
+	Visibility    string                 `protobuf:"bytes,5,opt,name=visibility,proto3" json:"visibility,omitempty"`
+	OwnerId       int64                  `protobuf:"varint,6,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	OwnerName     string                 `protobuf:"bytes,7,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -942,6 +1017,27 @@ func (x *UpsertDocumentRequest) GetCommitMessage() string {
 func (x *UpsertDocumentRequest) GetActor() string {
 	if x != nil {
 		return x.Actor
+	}
+	return ""
+}
+
+func (x *UpsertDocumentRequest) GetVisibility() string {
+	if x != nil {
+		return x.Visibility
+	}
+	return ""
+}
+
+func (x *UpsertDocumentRequest) GetOwnerId() int64 {
+	if x != nil {
+		return x.OwnerId
+	}
+	return 0
+}
+
+func (x *UpsertDocumentRequest) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
 	}
 	return ""
 }
@@ -1110,6 +1206,134 @@ func (x *DeleteDocumentResponse) GetCommitSha() string {
 	return ""
 }
 
+type SetDocumentVisibilityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Visibility    string                 `protobuf:"bytes,2,opt,name=visibility,proto3" json:"visibility,omitempty"`
+	Actor         string                 `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	ActorUserId   int64                  `protobuf:"varint,4,opt,name=actor_user_id,json=actorUserId,proto3" json:"actor_user_id,omitempty"`
+	ActorRole     string                 `protobuf:"bytes,5,opt,name=actor_role,json=actorRole,proto3" json:"actor_role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDocumentVisibilityRequest) Reset() {
+	*x = SetDocumentVisibilityRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDocumentVisibilityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDocumentVisibilityRequest) ProtoMessage() {}
+
+func (x *SetDocumentVisibilityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDocumentVisibilityRequest.ProtoReflect.Descriptor instead.
+func (*SetDocumentVisibilityRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SetDocumentVisibilityRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SetDocumentVisibilityRequest) GetVisibility() string {
+	if x != nil {
+		return x.Visibility
+	}
+	return ""
+}
+
+func (x *SetDocumentVisibilityRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *SetDocumentVisibilityRequest) GetActorUserId() int64 {
+	if x != nil {
+		return x.ActorUserId
+	}
+	return 0
+}
+
+func (x *SetDocumentVisibilityRequest) GetActorRole() string {
+	if x != nil {
+		return x.ActorRole
+	}
+	return ""
+}
+
+type SetDocumentVisibilityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Document      *Document              `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
+	CommitSha     string                 `protobuf:"bytes,2,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDocumentVisibilityResponse) Reset() {
+	*x = SetDocumentVisibilityResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDocumentVisibilityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDocumentVisibilityResponse) ProtoMessage() {}
+
+func (x *SetDocumentVisibilityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDocumentVisibilityResponse.ProtoReflect.Descriptor instead.
+func (*SetDocumentVisibilityResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SetDocumentVisibilityResponse) GetDocument() *Document {
+	if x != nil {
+		return x.Document
+	}
+	return nil
+}
+
+func (x *SetDocumentVisibilityResponse) GetCommitSha() string {
+	if x != nil {
+		return x.CommitSha
+	}
+	return ""
+}
+
 type SkillFile struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SkillSlug     string                 `protobuf:"bytes,1,opt,name=skill_slug,json=skillSlug,proto3" json:"skill_slug,omitempty"`
@@ -1121,13 +1345,18 @@ type SkillFile struct {
 	Executable    bool                   `protobuf:"varint,7,opt,name=executable,proto3" json:"executable,omitempty"`
 	Content       string                 `protobuf:"bytes,8,opt,name=content,proto3" json:"content,omitempty"`
 	UpdatedAt     string                 `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	RawContent    []byte                 `protobuf:"bytes,10,opt,name=raw_content,json=rawContent,proto3" json:"raw_content,omitempty"`
+	IsBinary      bool                   `protobuf:"varint,11,opt,name=is_binary,json=isBinary,proto3" json:"is_binary,omitempty"`
+	ContentType   string                 `protobuf:"bytes,12,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	StorageMode   string                 `protobuf:"bytes,13,opt,name=storage_mode,json=storageMode,proto3" json:"storage_mode,omitempty"` // git | minio
+	StorageKey    string                 `protobuf:"bytes,14,opt,name=storage_key,json=storageKey,proto3" json:"storage_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SkillFile) Reset() {
 	*x = SkillFile{}
-	mi := &file_kb_v1_kb_proto_msgTypes[16]
+	mi := &file_kb_v1_kb_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1368,7 @@ func (x *SkillFile) String() string {
 func (*SkillFile) ProtoMessage() {}
 
 func (x *SkillFile) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[16]
+	mi := &file_kb_v1_kb_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1381,7 @@ func (x *SkillFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillFile.ProtoReflect.Descriptor instead.
 func (*SkillFile) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{16}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SkillFile) GetSkillSlug() string {
@@ -1218,17 +1447,53 @@ func (x *SkillFile) GetUpdatedAt() string {
 	return ""
 }
 
+func (x *SkillFile) GetRawContent() []byte {
+	if x != nil {
+		return x.RawContent
+	}
+	return nil
+}
+
+func (x *SkillFile) GetIsBinary() bool {
+	if x != nil {
+		return x.IsBinary
+	}
+	return false
+}
+
+func (x *SkillFile) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
+}
+
+func (x *SkillFile) GetStorageMode() string {
+	if x != nil {
+		return x.StorageMode
+	}
+	return ""
+}
+
+func (x *SkillFile) GetStorageKey() string {
+	if x != nil {
+		return x.StorageKey
+	}
+	return ""
+}
+
 type ListSkillFilesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
 	Scope         string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	PublicOnly    bool                   `protobuf:"varint,3,opt,name=public_only,json=publicOnly,proto3" json:"public_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListSkillFilesRequest) Reset() {
 	*x = ListSkillFilesRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[17]
+	mi := &file_kb_v1_kb_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1240,7 +1505,7 @@ func (x *ListSkillFilesRequest) String() string {
 func (*ListSkillFilesRequest) ProtoMessage() {}
 
 func (x *ListSkillFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[17]
+	mi := &file_kb_v1_kb_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1253,7 +1518,7 @@ func (x *ListSkillFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillFilesRequest.ProtoReflect.Descriptor instead.
 func (*ListSkillFilesRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{17}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListSkillFilesRequest) GetSlug() string {
@@ -1270,6 +1535,13 @@ func (x *ListSkillFilesRequest) GetScope() string {
 	return ""
 }
 
+func (x *ListSkillFilesRequest) GetPublicOnly() bool {
+	if x != nil {
+		return x.PublicOnly
+	}
+	return false
+}
+
 type ListSkillFilesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Files         []*SkillFile           `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
@@ -1280,7 +1552,7 @@ type ListSkillFilesResponse struct {
 
 func (x *ListSkillFilesResponse) Reset() {
 	*x = ListSkillFilesResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[18]
+	mi := &file_kb_v1_kb_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1292,7 +1564,7 @@ func (x *ListSkillFilesResponse) String() string {
 func (*ListSkillFilesResponse) ProtoMessage() {}
 
 func (x *ListSkillFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[18]
+	mi := &file_kb_v1_kb_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1305,7 +1577,7 @@ func (x *ListSkillFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillFilesResponse.ProtoReflect.Descriptor instead.
 func (*ListSkillFilesResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{18}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListSkillFilesResponse) GetFiles() []*SkillFile {
@@ -1327,13 +1599,14 @@ type GetSkillFileRequest struct {
 	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
 	Scope         string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
 	RelPath       string                 `protobuf:"bytes,3,opt,name=rel_path,json=relPath,proto3" json:"rel_path,omitempty"`
+	PublicOnly    bool                   `protobuf:"varint,4,opt,name=public_only,json=publicOnly,proto3" json:"public_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetSkillFileRequest) Reset() {
 	*x = GetSkillFileRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[19]
+	mi := &file_kb_v1_kb_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1345,7 +1618,7 @@ func (x *GetSkillFileRequest) String() string {
 func (*GetSkillFileRequest) ProtoMessage() {}
 
 func (x *GetSkillFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[19]
+	mi := &file_kb_v1_kb_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1358,7 +1631,7 @@ func (x *GetSkillFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillFileRequest.ProtoReflect.Descriptor instead.
 func (*GetSkillFileRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{19}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetSkillFileRequest) GetSlug() string {
@@ -1382,6 +1655,13 @@ func (x *GetSkillFileRequest) GetRelPath() string {
 	return ""
 }
 
+func (x *GetSkillFileRequest) GetPublicOnly() bool {
+	if x != nil {
+		return x.PublicOnly
+	}
+	return false
+}
+
 type GetSkillFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	File          *SkillFile             `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
@@ -1391,7 +1671,7 @@ type GetSkillFileResponse struct {
 
 func (x *GetSkillFileResponse) Reset() {
 	*x = GetSkillFileResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[20]
+	mi := &file_kb_v1_kb_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1403,7 +1683,7 @@ func (x *GetSkillFileResponse) String() string {
 func (*GetSkillFileResponse) ProtoMessage() {}
 
 func (x *GetSkillFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[20]
+	mi := &file_kb_v1_kb_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1416,7 +1696,7 @@ func (x *GetSkillFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillFileResponse.ProtoReflect.Descriptor instead.
 func (*GetSkillFileResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{20}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetSkillFileResponse) GetFile() *SkillFile {
@@ -1435,13 +1715,18 @@ type UpsertSkillFileRequest struct {
 	Executable    bool                   `protobuf:"varint,5,opt,name=executable,proto3" json:"executable,omitempty"`
 	CommitMessage string                 `protobuf:"bytes,6,opt,name=commit_message,json=commitMessage,proto3" json:"commit_message,omitempty"`
 	Actor         string                 `protobuf:"bytes,7,opt,name=actor,proto3" json:"actor,omitempty"`
+	RawContent    []byte                 `protobuf:"bytes,8,opt,name=raw_content,json=rawContent,proto3" json:"raw_content,omitempty"`
+	IsBinary      bool                   `protobuf:"varint,9,opt,name=is_binary,json=isBinary,proto3" json:"is_binary,omitempty"`
+	ContentType   string                 `protobuf:"bytes,10,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	OwnerId       int64                  `protobuf:"varint,11,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	OwnerName     string                 `protobuf:"bytes,12,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpsertSkillFileRequest) Reset() {
 	*x = UpsertSkillFileRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[21]
+	mi := &file_kb_v1_kb_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1453,7 +1738,7 @@ func (x *UpsertSkillFileRequest) String() string {
 func (*UpsertSkillFileRequest) ProtoMessage() {}
 
 func (x *UpsertSkillFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[21]
+	mi := &file_kb_v1_kb_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1466,7 +1751,7 @@ func (x *UpsertSkillFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSkillFileRequest.ProtoReflect.Descriptor instead.
 func (*UpsertSkillFileRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{21}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpsertSkillFileRequest) GetSlug() string {
@@ -1518,6 +1803,41 @@ func (x *UpsertSkillFileRequest) GetActor() string {
 	return ""
 }
 
+func (x *UpsertSkillFileRequest) GetRawContent() []byte {
+	if x != nil {
+		return x.RawContent
+	}
+	return nil
+}
+
+func (x *UpsertSkillFileRequest) GetIsBinary() bool {
+	if x != nil {
+		return x.IsBinary
+	}
+	return false
+}
+
+func (x *UpsertSkillFileRequest) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
+}
+
+func (x *UpsertSkillFileRequest) GetOwnerId() int64 {
+	if x != nil {
+		return x.OwnerId
+	}
+	return 0
+}
+
+func (x *UpsertSkillFileRequest) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
+	}
+	return ""
+}
+
 type UpsertSkillFileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	File          *SkillFile             `protobuf:"bytes,1,opt,name=file,proto3" json:"file,omitempty"`
@@ -1529,7 +1849,7 @@ type UpsertSkillFileResponse struct {
 
 func (x *UpsertSkillFileResponse) Reset() {
 	*x = UpsertSkillFileResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[22]
+	mi := &file_kb_v1_kb_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1541,7 +1861,7 @@ func (x *UpsertSkillFileResponse) String() string {
 func (*UpsertSkillFileResponse) ProtoMessage() {}
 
 func (x *UpsertSkillFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[22]
+	mi := &file_kb_v1_kb_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1554,7 +1874,7 @@ func (x *UpsertSkillFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertSkillFileResponse.ProtoReflect.Descriptor instead.
 func (*UpsertSkillFileResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{22}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpsertSkillFileResponse) GetFile() *SkillFile {
@@ -1591,7 +1911,7 @@ type DeleteSkillFileRequest struct {
 
 func (x *DeleteSkillFileRequest) Reset() {
 	*x = DeleteSkillFileRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[23]
+	mi := &file_kb_v1_kb_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1603,7 +1923,7 @@ func (x *DeleteSkillFileRequest) String() string {
 func (*DeleteSkillFileRequest) ProtoMessage() {}
 
 func (x *DeleteSkillFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[23]
+	mi := &file_kb_v1_kb_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1616,7 +1936,7 @@ func (x *DeleteSkillFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSkillFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSkillFileRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{23}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DeleteSkillFileRequest) GetSlug() string {
@@ -1664,7 +1984,7 @@ type DeleteSkillFileResponse struct {
 
 func (x *DeleteSkillFileResponse) Reset() {
 	*x = DeleteSkillFileResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[24]
+	mi := &file_kb_v1_kb_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1676,7 +1996,7 @@ func (x *DeleteSkillFileResponse) String() string {
 func (*DeleteSkillFileResponse) ProtoMessage() {}
 
 func (x *DeleteSkillFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[24]
+	mi := &file_kb_v1_kb_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1689,7 +2009,7 @@ func (x *DeleteSkillFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSkillFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSkillFileResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{24}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeleteSkillFileResponse) GetDeleted() bool {
@@ -1719,7 +2039,7 @@ type CreateSkillTagRequest struct {
 
 func (x *CreateSkillTagRequest) Reset() {
 	*x = CreateSkillTagRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[25]
+	mi := &file_kb_v1_kb_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1731,7 +2051,7 @@ func (x *CreateSkillTagRequest) String() string {
 func (*CreateSkillTagRequest) ProtoMessage() {}
 
 func (x *CreateSkillTagRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[25]
+	mi := &file_kb_v1_kb_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1744,7 +2064,7 @@ func (x *CreateSkillTagRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSkillTagRequest.ProtoReflect.Descriptor instead.
 func (*CreateSkillTagRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{25}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CreateSkillTagRequest) GetSlug() string {
@@ -1792,7 +2112,7 @@ type CreateSkillTagResponse struct {
 
 func (x *CreateSkillTagResponse) Reset() {
 	*x = CreateSkillTagResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[26]
+	mi := &file_kb_v1_kb_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1804,7 +2124,7 @@ func (x *CreateSkillTagResponse) String() string {
 func (*CreateSkillTagResponse) ProtoMessage() {}
 
 func (x *CreateSkillTagResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[26]
+	mi := &file_kb_v1_kb_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1817,7 +2137,7 @@ func (x *CreateSkillTagResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSkillTagResponse.ProtoReflect.Descriptor instead.
 func (*CreateSkillTagResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{26}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CreateSkillTagResponse) GetTagName() string {
@@ -1842,13 +2162,14 @@ type SearchDocumentsRequest struct {
 	Tag           string                 `protobuf:"bytes,4,opt,name=tag,proto3" json:"tag,omitempty"`
 	Domain        string                 `protobuf:"bytes,5,opt,name=domain,proto3" json:"domain,omitempty"`
 	TopK          int32                  `protobuf:"varint,6,opt,name=top_k,json=topK,proto3" json:"top_k,omitempty"`
+	PublicOnly    bool                   `protobuf:"varint,7,opt,name=public_only,json=publicOnly,proto3" json:"public_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SearchDocumentsRequest) Reset() {
 	*x = SearchDocumentsRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[27]
+	mi := &file_kb_v1_kb_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1860,7 +2181,7 @@ func (x *SearchDocumentsRequest) String() string {
 func (*SearchDocumentsRequest) ProtoMessage() {}
 
 func (x *SearchDocumentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[27]
+	mi := &file_kb_v1_kb_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1873,7 +2194,7 @@ func (x *SearchDocumentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchDocumentsRequest.ProtoReflect.Descriptor instead.
 func (*SearchDocumentsRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{27}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SearchDocumentsRequest) GetQuery() string {
@@ -1918,6 +2239,13 @@ func (x *SearchDocumentsRequest) GetTopK() int32 {
 	return 0
 }
 
+func (x *SearchDocumentsRequest) GetPublicOnly() bool {
+	if x != nil {
+		return x.PublicOnly
+	}
+	return false
+}
+
 type SearchHit struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Document      *Document              `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
@@ -1929,7 +2257,7 @@ type SearchHit struct {
 
 func (x *SearchHit) Reset() {
 	*x = SearchHit{}
-	mi := &file_kb_v1_kb_proto_msgTypes[28]
+	mi := &file_kb_v1_kb_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1941,7 +2269,7 @@ func (x *SearchHit) String() string {
 func (*SearchHit) ProtoMessage() {}
 
 func (x *SearchHit) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[28]
+	mi := &file_kb_v1_kb_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1954,7 +2282,7 @@ func (x *SearchHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHit.ProtoReflect.Descriptor instead.
 func (*SearchHit) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{28}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SearchHit) GetDocument() *Document {
@@ -1981,14 +2309,14 @@ func (x *SearchHit) GetSnippet() string {
 type SearchDocumentsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Hits          []*SearchHit           `protobuf:"bytes,1,rep,name=hits,proto3" json:"hits,omitempty"`
-	Mode          string                 `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"` // ngram | like
+	Mode          string                 `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SearchDocumentsResponse) Reset() {
 	*x = SearchDocumentsResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[29]
+	mi := &file_kb_v1_kb_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2000,7 +2328,7 @@ func (x *SearchDocumentsResponse) String() string {
 func (*SearchDocumentsResponse) ProtoMessage() {}
 
 func (x *SearchDocumentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[29]
+	mi := &file_kb_v1_kb_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2013,7 +2341,7 @@ func (x *SearchDocumentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchDocumentsResponse.ProtoReflect.Descriptor instead.
 func (*SearchDocumentsResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{29}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SearchDocumentsResponse) GetHits() []*SearchHit {
@@ -2044,7 +2372,7 @@ type GitCommit struct {
 
 func (x *GitCommit) Reset() {
 	*x = GitCommit{}
-	mi := &file_kb_v1_kb_proto_msgTypes[30]
+	mi := &file_kb_v1_kb_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2056,7 +2384,7 @@ func (x *GitCommit) String() string {
 func (*GitCommit) ProtoMessage() {}
 
 func (x *GitCommit) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[30]
+	mi := &file_kb_v1_kb_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2069,7 +2397,7 @@ func (x *GitCommit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitCommit.ProtoReflect.Descriptor instead.
 func (*GitCommit) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{30}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GitCommit) GetSha() string {
@@ -2124,7 +2452,7 @@ type ListGitHistoryRequest struct {
 
 func (x *ListGitHistoryRequest) Reset() {
 	*x = ListGitHistoryRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[31]
+	mi := &file_kb_v1_kb_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2136,7 +2464,7 @@ func (x *ListGitHistoryRequest) String() string {
 func (*ListGitHistoryRequest) ProtoMessage() {}
 
 func (x *ListGitHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[31]
+	mi := &file_kb_v1_kb_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2149,7 +2477,7 @@ func (x *ListGitHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGitHistoryRequest.ProtoReflect.Descriptor instead.
 func (*ListGitHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{31}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListGitHistoryRequest) GetPath() string {
@@ -2175,7 +2503,7 @@ type ListGitHistoryResponse struct {
 
 func (x *ListGitHistoryResponse) Reset() {
 	*x = ListGitHistoryResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[32]
+	mi := &file_kb_v1_kb_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2187,7 +2515,7 @@ func (x *ListGitHistoryResponse) String() string {
 func (*ListGitHistoryResponse) ProtoMessage() {}
 
 func (x *ListGitHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[32]
+	mi := &file_kb_v1_kb_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2200,7 +2528,7 @@ func (x *ListGitHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGitHistoryResponse.ProtoReflect.Descriptor instead.
 func (*ListGitHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{32}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListGitHistoryResponse) GetCommits() []*GitCommit {
@@ -2221,7 +2549,7 @@ type GetGitDiffRequest struct {
 
 func (x *GetGitDiffRequest) Reset() {
 	*x = GetGitDiffRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[33]
+	mi := &file_kb_v1_kb_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2233,7 +2561,7 @@ func (x *GetGitDiffRequest) String() string {
 func (*GetGitDiffRequest) ProtoMessage() {}
 
 func (x *GetGitDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[33]
+	mi := &file_kb_v1_kb_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2246,7 +2574,7 @@ func (x *GetGitDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitDiffRequest.ProtoReflect.Descriptor instead.
 func (*GetGitDiffRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{33}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetGitDiffRequest) GetPath() string {
@@ -2283,7 +2611,7 @@ type GetGitDiffResponse struct {
 
 func (x *GetGitDiffResponse) Reset() {
 	*x = GetGitDiffResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[34]
+	mi := &file_kb_v1_kb_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2295,7 +2623,7 @@ func (x *GetGitDiffResponse) String() string {
 func (*GetGitDiffResponse) ProtoMessage() {}
 
 func (x *GetGitDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[34]
+	mi := &file_kb_v1_kb_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2308,7 +2636,7 @@ func (x *GetGitDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitDiffResponse.ProtoReflect.Descriptor instead.
 func (*GetGitDiffResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{34}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetGitDiffResponse) GetDiff() string {
@@ -2357,7 +2685,7 @@ type RollbackDocumentRequest struct {
 
 func (x *RollbackDocumentRequest) Reset() {
 	*x = RollbackDocumentRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[35]
+	mi := &file_kb_v1_kb_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2369,7 +2697,7 @@ func (x *RollbackDocumentRequest) String() string {
 func (*RollbackDocumentRequest) ProtoMessage() {}
 
 func (x *RollbackDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[35]
+	mi := &file_kb_v1_kb_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2382,7 +2710,7 @@ func (x *RollbackDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackDocumentRequest.ProtoReflect.Descriptor instead.
 func (*RollbackDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{35}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RollbackDocumentRequest) GetPath() string {
@@ -2416,7 +2744,7 @@ type RollbackDocumentResponse struct {
 
 func (x *RollbackDocumentResponse) Reset() {
 	*x = RollbackDocumentResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[36]
+	mi := &file_kb_v1_kb_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2428,7 +2756,7 @@ func (x *RollbackDocumentResponse) String() string {
 func (*RollbackDocumentResponse) ProtoMessage() {}
 
 func (x *RollbackDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[36]
+	mi := &file_kb_v1_kb_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2441,7 +2769,7 @@ func (x *RollbackDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackDocumentResponse.ProtoReflect.Descriptor instead.
 func (*RollbackDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{36}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RollbackDocumentResponse) GetDocument() *Document {
@@ -2470,7 +2798,7 @@ type SkillBundleFile struct {
 
 func (x *SkillBundleFile) Reset() {
 	*x = SkillBundleFile{}
-	mi := &file_kb_v1_kb_proto_msgTypes[37]
+	mi := &file_kb_v1_kb_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2482,7 +2810,7 @@ func (x *SkillBundleFile) String() string {
 func (*SkillBundleFile) ProtoMessage() {}
 
 func (x *SkillBundleFile) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[37]
+	mi := &file_kb_v1_kb_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2495,7 +2823,7 @@ func (x *SkillBundleFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillBundleFile.ProtoReflect.Descriptor instead.
 func (*SkillBundleFile) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{37}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SkillBundleFile) GetRelPath() string {
@@ -2534,13 +2862,14 @@ type SkillBundleItem struct {
 	VersionTag    string                 `protobuf:"bytes,4,opt,name=version_tag,json=versionTag,proto3" json:"version_tag,omitempty"`
 	BundleHash    string                 `protobuf:"bytes,5,opt,name=bundle_hash,json=bundleHash,proto3" json:"bundle_hash,omitempty"`
 	Files         []*SkillBundleFile     `protobuf:"bytes,6,rep,name=files,proto3" json:"files,omitempty"`
+	Visibility    string                 `protobuf:"bytes,7,opt,name=visibility,proto3" json:"visibility,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SkillBundleItem) Reset() {
 	*x = SkillBundleItem{}
-	mi := &file_kb_v1_kb_proto_msgTypes[38]
+	mi := &file_kb_v1_kb_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2552,7 +2881,7 @@ func (x *SkillBundleItem) String() string {
 func (*SkillBundleItem) ProtoMessage() {}
 
 func (x *SkillBundleItem) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[38]
+	mi := &file_kb_v1_kb_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2565,7 +2894,7 @@ func (x *SkillBundleItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillBundleItem.ProtoReflect.Descriptor instead.
 func (*SkillBundleItem) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{38}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SkillBundleItem) GetSlug() string {
@@ -2610,16 +2939,24 @@ func (x *SkillBundleItem) GetFiles() []*SkillBundleFile {
 	return nil
 }
 
+func (x *SkillBundleItem) GetVisibility() string {
+	if x != nil {
+		return x.Visibility
+	}
+	return ""
+}
+
 type GetSkillBundleRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	IncludeContent bool                   `protobuf:"varint,1,opt,name=include_content,json=includeContent,proto3" json:"include_content,omitempty"`
+	PublicOnly     bool                   `protobuf:"varint,2,opt,name=public_only,json=publicOnly,proto3" json:"public_only,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetSkillBundleRequest) Reset() {
 	*x = GetSkillBundleRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[39]
+	mi := &file_kb_v1_kb_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2631,7 +2968,7 @@ func (x *GetSkillBundleRequest) String() string {
 func (*GetSkillBundleRequest) ProtoMessage() {}
 
 func (x *GetSkillBundleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[39]
+	mi := &file_kb_v1_kb_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2644,12 +2981,19 @@ func (x *GetSkillBundleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillBundleRequest.ProtoReflect.Descriptor instead.
 func (*GetSkillBundleRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{39}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetSkillBundleRequest) GetIncludeContent() bool {
 	if x != nil {
 		return x.IncludeContent
+	}
+	return false
+}
+
+func (x *GetSkillBundleRequest) GetPublicOnly() bool {
+	if x != nil {
+		return x.PublicOnly
 	}
 	return false
 }
@@ -2664,7 +3008,7 @@ type GetSkillBundleResponse struct {
 
 func (x *GetSkillBundleResponse) Reset() {
 	*x = GetSkillBundleResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[40]
+	mi := &file_kb_v1_kb_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2676,7 +3020,7 @@ func (x *GetSkillBundleResponse) String() string {
 func (*GetSkillBundleResponse) ProtoMessage() {}
 
 func (x *GetSkillBundleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[40]
+	mi := &file_kb_v1_kb_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2689,7 +3033,7 @@ func (x *GetSkillBundleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillBundleResponse.ProtoReflect.Descriptor instead.
 func (*GetSkillBundleResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{40}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetSkillBundleResponse) GetSkills() []*SkillBundleItem {
@@ -2718,7 +3062,7 @@ type UploadAssetRequest struct {
 
 func (x *UploadAssetRequest) Reset() {
 	*x = UploadAssetRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[41]
+	mi := &file_kb_v1_kb_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2730,7 +3074,7 @@ func (x *UploadAssetRequest) String() string {
 func (*UploadAssetRequest) ProtoMessage() {}
 
 func (x *UploadAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[41]
+	mi := &file_kb_v1_kb_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2743,7 +3087,7 @@ func (x *UploadAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadAssetRequest.ProtoReflect.Descriptor instead.
 func (*UploadAssetRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{41}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *UploadAssetRequest) GetFilename() string {
@@ -2786,7 +3130,7 @@ type UploadAssetResponse struct {
 
 func (x *UploadAssetResponse) Reset() {
 	*x = UploadAssetResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[42]
+	mi := &file_kb_v1_kb_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2798,7 +3142,7 @@ func (x *UploadAssetResponse) String() string {
 func (*UploadAssetResponse) ProtoMessage() {}
 
 func (x *UploadAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[42]
+	mi := &file_kb_v1_kb_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2811,7 +3155,7 @@ func (x *UploadAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadAssetResponse.ProtoReflect.Descriptor instead.
 func (*UploadAssetResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{42}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *UploadAssetResponse) GetKey() string {
@@ -2851,7 +3195,7 @@ type GetAssetRequest struct {
 
 func (x *GetAssetRequest) Reset() {
 	*x = GetAssetRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[43]
+	mi := &file_kb_v1_kb_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2863,7 +3207,7 @@ func (x *GetAssetRequest) String() string {
 func (*GetAssetRequest) ProtoMessage() {}
 
 func (x *GetAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[43]
+	mi := &file_kb_v1_kb_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2876,7 +3220,7 @@ func (x *GetAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAssetRequest.ProtoReflect.Descriptor instead.
 func (*GetAssetRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{43}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetAssetRequest) GetKey() string {
@@ -2896,7 +3240,7 @@ type GetAssetResponse struct {
 
 func (x *GetAssetResponse) Reset() {
 	*x = GetAssetResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[44]
+	mi := &file_kb_v1_kb_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2908,7 +3252,7 @@ func (x *GetAssetResponse) String() string {
 func (*GetAssetResponse) ProtoMessage() {}
 
 func (x *GetAssetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[44]
+	mi := &file_kb_v1_kb_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2921,7 +3265,7 @@ func (x *GetAssetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAssetResponse.ProtoReflect.Descriptor instead.
 func (*GetAssetResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{44}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetAssetResponse) GetData() []byte {
@@ -2958,7 +3302,7 @@ type ExternalSource struct {
 
 func (x *ExternalSource) Reset() {
 	*x = ExternalSource{}
-	mi := &file_kb_v1_kb_proto_msgTypes[45]
+	mi := &file_kb_v1_kb_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2970,7 +3314,7 @@ func (x *ExternalSource) String() string {
 func (*ExternalSource) ProtoMessage() {}
 
 func (x *ExternalSource) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[45]
+	mi := &file_kb_v1_kb_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2983,7 +3327,7 @@ func (x *ExternalSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExternalSource.ProtoReflect.Descriptor instead.
 func (*ExternalSource) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{45}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ExternalSource) GetId() int64 {
@@ -3078,7 +3422,7 @@ type ListExternalSourcesRequest struct {
 
 func (x *ListExternalSourcesRequest) Reset() {
 	*x = ListExternalSourcesRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[46]
+	mi := &file_kb_v1_kb_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3090,7 +3434,7 @@ func (x *ListExternalSourcesRequest) String() string {
 func (*ListExternalSourcesRequest) ProtoMessage() {}
 
 func (x *ListExternalSourcesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[46]
+	mi := &file_kb_v1_kb_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3103,7 +3447,7 @@ func (x *ListExternalSourcesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListExternalSourcesRequest.ProtoReflect.Descriptor instead.
 func (*ListExternalSourcesRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{46}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{48}
 }
 
 type ListExternalSourcesResponse struct {
@@ -3115,7 +3459,7 @@ type ListExternalSourcesResponse struct {
 
 func (x *ListExternalSourcesResponse) Reset() {
 	*x = ListExternalSourcesResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[47]
+	mi := &file_kb_v1_kb_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3127,7 +3471,7 @@ func (x *ListExternalSourcesResponse) String() string {
 func (*ListExternalSourcesResponse) ProtoMessage() {}
 
 func (x *ListExternalSourcesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[47]
+	mi := &file_kb_v1_kb_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3140,7 +3484,7 @@ func (x *ListExternalSourcesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListExternalSourcesResponse.ProtoReflect.Descriptor instead.
 func (*ListExternalSourcesResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{47}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListExternalSourcesResponse) GetSources() []*ExternalSource {
@@ -3157,13 +3501,15 @@ type ImportExternalSkillRequest struct {
 	Subdir        string                 `protobuf:"bytes,3,opt,name=subdir,proto3" json:"subdir,omitempty"`
 	Slug          string                 `protobuf:"bytes,4,opt,name=slug,proto3" json:"slug,omitempty"`
 	Actor         string                 `protobuf:"bytes,5,opt,name=actor,proto3" json:"actor,omitempty"`
+	OwnerId       int64                  `protobuf:"varint,6,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	OwnerName     string                 `protobuf:"bytes,7,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ImportExternalSkillRequest) Reset() {
 	*x = ImportExternalSkillRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[48]
+	mi := &file_kb_v1_kb_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3175,7 +3521,7 @@ func (x *ImportExternalSkillRequest) String() string {
 func (*ImportExternalSkillRequest) ProtoMessage() {}
 
 func (x *ImportExternalSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[48]
+	mi := &file_kb_v1_kb_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3188,7 +3534,7 @@ func (x *ImportExternalSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportExternalSkillRequest.ProtoReflect.Descriptor instead.
 func (*ImportExternalSkillRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{48}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ImportExternalSkillRequest) GetRepoUrl() string {
@@ -3226,6 +3572,20 @@ func (x *ImportExternalSkillRequest) GetActor() string {
 	return ""
 }
 
+func (x *ImportExternalSkillRequest) GetOwnerId() int64 {
+	if x != nil {
+		return x.OwnerId
+	}
+	return 0
+}
+
+func (x *ImportExternalSkillRequest) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
+	}
+	return ""
+}
+
 type ImportExternalSkillResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Source        *ExternalSource        `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
@@ -3237,7 +3597,7 @@ type ImportExternalSkillResponse struct {
 
 func (x *ImportExternalSkillResponse) Reset() {
 	*x = ImportExternalSkillResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[49]
+	mi := &file_kb_v1_kb_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3249,7 +3609,7 @@ func (x *ImportExternalSkillResponse) String() string {
 func (*ImportExternalSkillResponse) ProtoMessage() {}
 
 func (x *ImportExternalSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[49]
+	mi := &file_kb_v1_kb_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3262,7 +3622,7 @@ func (x *ImportExternalSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportExternalSkillResponse.ProtoReflect.Descriptor instead.
 func (*ImportExternalSkillResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{49}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ImportExternalSkillResponse) GetSource() *ExternalSource {
@@ -3295,7 +3655,7 @@ type CheckExternalUpdateRequest struct {
 
 func (x *CheckExternalUpdateRequest) Reset() {
 	*x = CheckExternalUpdateRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[50]
+	mi := &file_kb_v1_kb_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3307,7 +3667,7 @@ func (x *CheckExternalUpdateRequest) String() string {
 func (*CheckExternalUpdateRequest) ProtoMessage() {}
 
 func (x *CheckExternalUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[50]
+	mi := &file_kb_v1_kb_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3320,7 +3680,7 @@ func (x *CheckExternalUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckExternalUpdateRequest.ProtoReflect.Descriptor instead.
 func (*CheckExternalUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{50}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *CheckExternalUpdateRequest) GetSlug() string {
@@ -3341,7 +3701,7 @@ type CheckExternalUpdateResponse struct {
 
 func (x *CheckExternalUpdateResponse) Reset() {
 	*x = CheckExternalUpdateResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[51]
+	mi := &file_kb_v1_kb_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3353,7 +3713,7 @@ func (x *CheckExternalUpdateResponse) String() string {
 func (*CheckExternalUpdateResponse) ProtoMessage() {}
 
 func (x *CheckExternalUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[51]
+	mi := &file_kb_v1_kb_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3366,7 +3726,7 @@ func (x *CheckExternalUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckExternalUpdateResponse.ProtoReflect.Descriptor instead.
 func (*CheckExternalUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{51}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CheckExternalUpdateResponse) GetSource() *ExternalSource {
@@ -3400,7 +3760,7 @@ type SyncExternalSkillRequest struct {
 
 func (x *SyncExternalSkillRequest) Reset() {
 	*x = SyncExternalSkillRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[52]
+	mi := &file_kb_v1_kb_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3412,7 +3772,7 @@ func (x *SyncExternalSkillRequest) String() string {
 func (*SyncExternalSkillRequest) ProtoMessage() {}
 
 func (x *SyncExternalSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[52]
+	mi := &file_kb_v1_kb_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3425,7 +3785,7 @@ func (x *SyncExternalSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncExternalSkillRequest.ProtoReflect.Descriptor instead.
 func (*SyncExternalSkillRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{52}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SyncExternalSkillRequest) GetSlug() string {
@@ -3452,7 +3812,7 @@ type SyncExternalSkillResponse struct {
 
 func (x *SyncExternalSkillResponse) Reset() {
 	*x = SyncExternalSkillResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[53]
+	mi := &file_kb_v1_kb_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3464,7 +3824,7 @@ func (x *SyncExternalSkillResponse) String() string {
 func (*SyncExternalSkillResponse) ProtoMessage() {}
 
 func (x *SyncExternalSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[53]
+	mi := &file_kb_v1_kb_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3477,7 +3837,7 @@ func (x *SyncExternalSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncExternalSkillResponse.ProtoReflect.Descriptor instead.
 func (*SyncExternalSkillResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{53}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SyncExternalSkillResponse) GetSource() *ExternalSource {
@@ -3499,13 +3859,15 @@ type ForkExternalSkillRequest struct {
 	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
 	TargetSlug    string                 `protobuf:"bytes,2,opt,name=target_slug,json=targetSlug,proto3" json:"target_slug,omitempty"`
 	Actor         string                 `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	OwnerId       int64                  `protobuf:"varint,4,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	OwnerName     string                 `protobuf:"bytes,5,opt,name=owner_name,json=ownerName,proto3" json:"owner_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ForkExternalSkillRequest) Reset() {
 	*x = ForkExternalSkillRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[54]
+	mi := &file_kb_v1_kb_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3517,7 +3879,7 @@ func (x *ForkExternalSkillRequest) String() string {
 func (*ForkExternalSkillRequest) ProtoMessage() {}
 
 func (x *ForkExternalSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[54]
+	mi := &file_kb_v1_kb_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3530,7 +3892,7 @@ func (x *ForkExternalSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkExternalSkillRequest.ProtoReflect.Descriptor instead.
 func (*ForkExternalSkillRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{54}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ForkExternalSkillRequest) GetSlug() string {
@@ -3554,6 +3916,20 @@ func (x *ForkExternalSkillRequest) GetActor() string {
 	return ""
 }
 
+func (x *ForkExternalSkillRequest) GetOwnerId() int64 {
+	if x != nil {
+		return x.OwnerId
+	}
+	return 0
+}
+
+func (x *ForkExternalSkillRequest) GetOwnerName() string {
+	if x != nil {
+		return x.OwnerName
+	}
+	return ""
+}
+
 type ForkExternalSkillResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Document      *Document              `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
@@ -3564,7 +3940,7 @@ type ForkExternalSkillResponse struct {
 
 func (x *ForkExternalSkillResponse) Reset() {
 	*x = ForkExternalSkillResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[55]
+	mi := &file_kb_v1_kb_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3576,7 +3952,7 @@ func (x *ForkExternalSkillResponse) String() string {
 func (*ForkExternalSkillResponse) ProtoMessage() {}
 
 func (x *ForkExternalSkillResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[55]
+	mi := &file_kb_v1_kb_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3589,7 +3965,7 @@ func (x *ForkExternalSkillResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkExternalSkillResponse.ProtoReflect.Descriptor instead.
 func (*ForkExternalSkillResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{55}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ForkExternalSkillResponse) GetDocument() *Document {
@@ -3606,6 +3982,1246 @@ func (x *ForkExternalSkillResponse) GetCommitSha() string {
 	return ""
 }
 
+type UserInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`     // admin | editor | viewer
+	Status        string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"` // active | disabled
+	CreatedAt     string                 `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     string                 `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserInfo) Reset() {
+	*x = UserInfo{}
+	mi := &file_kb_v1_kb_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserInfo) ProtoMessage() {}
+
+func (x *UserInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserInfo.ProtoReflect.Descriptor instead.
+func (*UserInfo) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *UserInfo) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *UserInfo) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *UserInfo) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *UserInfo) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *UserInfo) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *UserInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *UserInfo) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+type AuthenticateUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	Password      string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthenticateUserRequest) Reset() {
+	*x = AuthenticateUserRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthenticateUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthenticateUserRequest) ProtoMessage() {}
+
+func (x *AuthenticateUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthenticateUserRequest.ProtoReflect.Descriptor instead.
+func (*AuthenticateUserRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *AuthenticateUserRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *AuthenticateUserRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type AuthenticateUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *UserInfo              `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthenticateUserResponse) Reset() {
+	*x = AuthenticateUserResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthenticateUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthenticateUserResponse) ProtoMessage() {}
+
+func (x *AuthenticateUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthenticateUserResponse.ProtoReflect.Descriptor instead.
+func (*AuthenticateUserResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *AuthenticateUserResponse) GetUser() *UserInfo {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type GetUserByIDRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUserByIDRequest) Reset() {
+	*x = GetUserByIDRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUserByIDRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUserByIDRequest) ProtoMessage() {}
+
+func (x *GetUserByIDRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUserByIDRequest.ProtoReflect.Descriptor instead.
+func (*GetUserByIDRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *GetUserByIDRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type GetUserByIDResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *UserInfo              `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUserByIDResponse) Reset() {
+	*x = GetUserByIDResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUserByIDResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUserByIDResponse) ProtoMessage() {}
+
+func (x *GetUserByIDResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUserByIDResponse.ProtoReflect.Descriptor instead.
+func (*GetUserByIDResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetUserByIDResponse) GetUser() *UserInfo {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type ValidateAPITokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RawToken      string                 `protobuf:"bytes,1,opt,name=raw_token,json=rawToken,proto3" json:"raw_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValidateAPITokenRequest) Reset() {
+	*x = ValidateAPITokenRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValidateAPITokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValidateAPITokenRequest) ProtoMessage() {}
+
+func (x *ValidateAPITokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValidateAPITokenRequest.ProtoReflect.Descriptor instead.
+func (*ValidateAPITokenRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *ValidateAPITokenRequest) GetRawToken() string {
+	if x != nil {
+		return x.RawToken
+	}
+	return ""
+}
+
+type ValidateAPITokenResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *UserInfo              `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Scopes        string                 `protobuf:"bytes,2,opt,name=scopes,proto3" json:"scopes,omitempty"` // read | read_write
+	TokenId       int64                  `protobuf:"varint,3,opt,name=token_id,json=tokenId,proto3" json:"token_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValidateAPITokenResponse) Reset() {
+	*x = ValidateAPITokenResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValidateAPITokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValidateAPITokenResponse) ProtoMessage() {}
+
+func (x *ValidateAPITokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValidateAPITokenResponse.ProtoReflect.Descriptor instead.
+func (*ValidateAPITokenResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *ValidateAPITokenResponse) GetUser() *UserInfo {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *ValidateAPITokenResponse) GetScopes() string {
+	if x != nil {
+		return x.Scopes
+	}
+	return ""
+}
+
+func (x *ValidateAPITokenResponse) GetTokenId() int64 {
+	if x != nil {
+		return x.TokenId
+	}
+	return 0
+}
+
+type ListUsersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUsersRequest) Reset() {
+	*x = ListUsersRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUsersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUsersRequest) ProtoMessage() {}
+
+func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUsersRequest.ProtoReflect.Descriptor instead.
+func (*ListUsersRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{65}
+}
+
+type ListUsersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Users         []*UserInfo            `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUsersResponse) Reset() {
+	*x = ListUsersResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUsersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUsersResponse) ProtoMessage() {}
+
+func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUsersResponse.ProtoReflect.Descriptor instead.
+func (*ListUsersResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *ListUsersResponse) GetUsers() []*UserInfo {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
+type CreateUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Password      string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	Actor         string                 `protobuf:"bytes,5,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateUserRequest) Reset() {
+	*x = CreateUserRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateUserRequest) ProtoMessage() {}
+
+func (x *CreateUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateUserRequest.ProtoReflect.Descriptor instead.
+func (*CreateUserRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *CreateUserRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *CreateUserRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+type CreateUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *UserInfo              `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateUserResponse) Reset() {
+	*x = CreateUserResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateUserResponse) ProtoMessage() {}
+
+func (x *CreateUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateUserResponse.ProtoReflect.Descriptor instead.
+func (*CreateUserResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *CreateUserResponse) GetUser() *UserInfo {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type UpdateUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	NewPassword   string                 `protobuf:"bytes,5,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	Actor         string                 `protobuf:"bytes,6,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateUserRequest) Reset() {
+	*x = UpdateUserRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateUserRequest) ProtoMessage() {}
+
+func (x *UpdateUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateUserRequest.ProtoReflect.Descriptor instead.
+func (*UpdateUserRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *UpdateUserRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *UpdateUserRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *UpdateUserRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *UpdateUserRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *UpdateUserRequest) GetNewPassword() string {
+	if x != nil {
+		return x.NewPassword
+	}
+	return ""
+}
+
+func (x *UpdateUserRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+type UpdateUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *UserInfo              `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateUserResponse) Reset() {
+	*x = UpdateUserResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateUserResponse) ProtoMessage() {}
+
+func (x *UpdateUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateUserResponse.ProtoReflect.Descriptor instead.
+func (*UpdateUserResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *UpdateUserResponse) GetUser() *UserInfo {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+type ChangeOwnPasswordRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	OldPassword   string                 `protobuf:"bytes,2,opt,name=old_password,json=oldPassword,proto3" json:"old_password,omitempty"`
+	NewPassword   string                 `protobuf:"bytes,3,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeOwnPasswordRequest) Reset() {
+	*x = ChangeOwnPasswordRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeOwnPasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeOwnPasswordRequest) ProtoMessage() {}
+
+func (x *ChangeOwnPasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeOwnPasswordRequest.ProtoReflect.Descriptor instead.
+func (*ChangeOwnPasswordRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *ChangeOwnPasswordRequest) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ChangeOwnPasswordRequest) GetOldPassword() string {
+	if x != nil {
+		return x.OldPassword
+	}
+	return ""
+}
+
+func (x *ChangeOwnPasswordRequest) GetNewPassword() string {
+	if x != nil {
+		return x.NewPassword
+	}
+	return ""
+}
+
+type ChangeOwnPasswordResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeOwnPasswordResponse) Reset() {
+	*x = ChangeOwnPasswordResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeOwnPasswordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeOwnPasswordResponse) ProtoMessage() {}
+
+func (x *ChangeOwnPasswordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeOwnPasswordResponse.ProtoReflect.Descriptor instead.
+func (*ChangeOwnPasswordResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *ChangeOwnPasswordResponse) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+type APITokenInfo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	UserId        int64                  `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	TokenPrefix   string                 `protobuf:"bytes,4,opt,name=token_prefix,json=tokenPrefix,proto3" json:"token_prefix,omitempty"`
+	Scopes        string                 `protobuf:"bytes,5,opt,name=scopes,proto3" json:"scopes,omitempty"`
+	ExpiresAt     string                 `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	LastUsedAt    string                 `protobuf:"bytes,7,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
+	RevokedAt     string                 `protobuf:"bytes,8,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *APITokenInfo) Reset() {
+	*x = APITokenInfo{}
+	mi := &file_kb_v1_kb_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *APITokenInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*APITokenInfo) ProtoMessage() {}
+
+func (x *APITokenInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use APITokenInfo.ProtoReflect.Descriptor instead.
+func (*APITokenInfo) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *APITokenInfo) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *APITokenInfo) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *APITokenInfo) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *APITokenInfo) GetTokenPrefix() string {
+	if x != nil {
+		return x.TokenPrefix
+	}
+	return ""
+}
+
+func (x *APITokenInfo) GetScopes() string {
+	if x != nil {
+		return x.Scopes
+	}
+	return ""
+}
+
+func (x *APITokenInfo) GetExpiresAt() string {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return ""
+}
+
+func (x *APITokenInfo) GetLastUsedAt() string {
+	if x != nil {
+		return x.LastUsedAt
+	}
+	return ""
+}
+
+func (x *APITokenInfo) GetRevokedAt() string {
+	if x != nil {
+		return x.RevokedAt
+	}
+	return ""
+}
+
+func (x *APITokenInfo) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type ListAPITokensRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAPITokensRequest) Reset() {
+	*x = ListAPITokensRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAPITokensRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAPITokensRequest) ProtoMessage() {}
+
+func (x *ListAPITokensRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAPITokensRequest.ProtoReflect.Descriptor instead.
+func (*ListAPITokensRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *ListAPITokensRequest) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+type ListAPITokensResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tokens        []*APITokenInfo        `protobuf:"bytes,1,rep,name=tokens,proto3" json:"tokens,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAPITokensResponse) Reset() {
+	*x = ListAPITokensResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAPITokensResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAPITokensResponse) ProtoMessage() {}
+
+func (x *ListAPITokensResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAPITokensResponse.ProtoReflect.Descriptor instead.
+func (*ListAPITokensResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *ListAPITokensResponse) GetTokens() []*APITokenInfo {
+	if x != nil {
+		return x.Tokens
+	}
+	return nil
+}
+
+type CreateAPITokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Scopes        string                 `protobuf:"bytes,3,opt,name=scopes,proto3" json:"scopes,omitempty"`
+	ExpiresDays   int32                  `protobuf:"varint,4,opt,name=expires_days,json=expiresDays,proto3" json:"expires_days,omitempty"`
+	Actor         string                 `protobuf:"bytes,5,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateAPITokenRequest) Reset() {
+	*x = CreateAPITokenRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateAPITokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateAPITokenRequest) ProtoMessage() {}
+
+func (x *CreateAPITokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateAPITokenRequest.ProtoReflect.Descriptor instead.
+func (*CreateAPITokenRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *CreateAPITokenRequest) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *CreateAPITokenRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateAPITokenRequest) GetScopes() string {
+	if x != nil {
+		return x.Scopes
+	}
+	return ""
+}
+
+func (x *CreateAPITokenRequest) GetExpiresDays() int32 {
+	if x != nil {
+		return x.ExpiresDays
+	}
+	return 0
+}
+
+func (x *CreateAPITokenRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+type CreateAPITokenResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Token          *APITokenInfo          `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	PlaintextToken string                 `protobuf:"bytes,2,opt,name=plaintext_token,json=plaintextToken,proto3" json:"plaintext_token,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CreateAPITokenResponse) Reset() {
+	*x = CreateAPITokenResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateAPITokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateAPITokenResponse) ProtoMessage() {}
+
+func (x *CreateAPITokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateAPITokenResponse.ProtoReflect.Descriptor instead.
+func (*CreateAPITokenResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *CreateAPITokenResponse) GetToken() *APITokenInfo {
+	if x != nil {
+		return x.Token
+	}
+	return nil
+}
+
+func (x *CreateAPITokenResponse) GetPlaintextToken() string {
+	if x != nil {
+		return x.PlaintextToken
+	}
+	return ""
+}
+
+type RevokeAPITokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	UserId        int64                  `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Actor         string                 `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAPITokenRequest) Reset() {
+	*x = RevokeAPITokenRequest{}
+	mi := &file_kb_v1_kb_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAPITokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAPITokenRequest) ProtoMessage() {}
+
+func (x *RevokeAPITokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAPITokenRequest.ProtoReflect.Descriptor instead.
+func (*RevokeAPITokenRequest) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *RevokeAPITokenRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *RevokeAPITokenRequest) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *RevokeAPITokenRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+type RevokeAPITokenResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revoked       bool                   `protobuf:"varint,1,opt,name=revoked,proto3" json:"revoked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAPITokenResponse) Reset() {
+	*x = RevokeAPITokenResponse{}
+	mi := &file_kb_v1_kb_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAPITokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAPITokenResponse) ProtoMessage() {}
+
+func (x *RevokeAPITokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_kb_v1_kb_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAPITokenResponse.ProtoReflect.Descriptor instead.
+func (*RevokeAPITokenResponse) Descriptor() ([]byte, []int) {
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *RevokeAPITokenResponse) GetRevoked() bool {
+	if x != nil {
+		return x.Revoked
+	}
+	return false
+}
+
 type ReindexAllRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Actor         string                 `protobuf:"bytes,1,opt,name=actor,proto3" json:"actor,omitempty"`
@@ -3615,7 +5231,7 @@ type ReindexAllRequest struct {
 
 func (x *ReindexAllRequest) Reset() {
 	*x = ReindexAllRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[56]
+	mi := &file_kb_v1_kb_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3627,7 +5243,7 @@ func (x *ReindexAllRequest) String() string {
 func (*ReindexAllRequest) ProtoMessage() {}
 
 func (x *ReindexAllRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[56]
+	mi := &file_kb_v1_kb_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3640,7 +5256,7 @@ func (x *ReindexAllRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReindexAllRequest.ProtoReflect.Descriptor instead.
 func (*ReindexAllRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{56}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *ReindexAllRequest) GetActor() string {
@@ -3661,7 +5277,7 @@ type ReindexAllResponse struct {
 
 func (x *ReindexAllResponse) Reset() {
 	*x = ReindexAllResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[57]
+	mi := &file_kb_v1_kb_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3673,7 +5289,7 @@ func (x *ReindexAllResponse) String() string {
 func (*ReindexAllResponse) ProtoMessage() {}
 
 func (x *ReindexAllResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[57]
+	mi := &file_kb_v1_kb_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3686,7 +5302,7 @@ func (x *ReindexAllResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReindexAllResponse.ProtoReflect.Descriptor instead.
 func (*ReindexAllResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{57}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *ReindexAllResponse) GetIndexedDocs() int32 {
@@ -3726,7 +5342,7 @@ type AuditLog struct {
 
 func (x *AuditLog) Reset() {
 	*x = AuditLog{}
-	mi := &file_kb_v1_kb_proto_msgTypes[58]
+	mi := &file_kb_v1_kb_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3738,7 +5354,7 @@ func (x *AuditLog) String() string {
 func (*AuditLog) ProtoMessage() {}
 
 func (x *AuditLog) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[58]
+	mi := &file_kb_v1_kb_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3751,7 +5367,7 @@ func (x *AuditLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditLog.ProtoReflect.Descriptor instead.
 func (*AuditLog) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{58}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *AuditLog) GetId() int64 {
@@ -3819,7 +5435,7 @@ type ListAuditLogsRequest struct {
 
 func (x *ListAuditLogsRequest) Reset() {
 	*x = ListAuditLogsRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[59]
+	mi := &file_kb_v1_kb_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3831,7 +5447,7 @@ func (x *ListAuditLogsRequest) String() string {
 func (*ListAuditLogsRequest) ProtoMessage() {}
 
 func (x *ListAuditLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[59]
+	mi := &file_kb_v1_kb_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3844,7 +5460,7 @@ func (x *ListAuditLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditLogsRequest.ProtoReflect.Descriptor instead.
 func (*ListAuditLogsRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{59}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *ListAuditLogsRequest) GetLimit() int32 {
@@ -3863,7 +5479,7 @@ type ListAuditLogsResponse struct {
 
 func (x *ListAuditLogsResponse) Reset() {
 	*x = ListAuditLogsResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[60]
+	mi := &file_kb_v1_kb_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3875,7 +5491,7 @@ func (x *ListAuditLogsResponse) String() string {
 func (*ListAuditLogsResponse) ProtoMessage() {}
 
 func (x *ListAuditLogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[60]
+	mi := &file_kb_v1_kb_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3888,7 +5504,7 @@ func (x *ListAuditLogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditLogsResponse.ProtoReflect.Descriptor instead.
 func (*ListAuditLogsResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{60}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *ListAuditLogsResponse) GetLogs() []*AuditLog {
@@ -3906,7 +5522,7 @@ type GetSystemStatusRequest struct {
 
 func (x *GetSystemStatusRequest) Reset() {
 	*x = GetSystemStatusRequest{}
-	mi := &file_kb_v1_kb_proto_msgTypes[61]
+	mi := &file_kb_v1_kb_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3918,7 +5534,7 @@ func (x *GetSystemStatusRequest) String() string {
 func (*GetSystemStatusRequest) ProtoMessage() {}
 
 func (x *GetSystemStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[61]
+	mi := &file_kb_v1_kb_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3931,7 +5547,7 @@ func (x *GetSystemStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSystemStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetSystemStatusRequest) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{61}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{85}
 }
 
 type GetSystemStatusResponse struct {
@@ -3953,7 +5569,7 @@ type GetSystemStatusResponse struct {
 
 func (x *GetSystemStatusResponse) Reset() {
 	*x = GetSystemStatusResponse{}
-	mi := &file_kb_v1_kb_proto_msgTypes[62]
+	mi := &file_kb_v1_kb_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3965,7 +5581,7 @@ func (x *GetSystemStatusResponse) String() string {
 func (*GetSystemStatusResponse) ProtoMessage() {}
 
 func (x *GetSystemStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_kb_v1_kb_proto_msgTypes[62]
+	mi := &file_kb_v1_kb_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3978,7 +5594,7 @@ func (x *GetSystemStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSystemStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetSystemStatusResponse) Descriptor() ([]byte, []int) {
-	return file_kb_v1_kb_proto_rawDescGZIP(), []int{62}
+	return file_kb_v1_kb_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *GetSystemStatusResponse) GetRepoHeadSha() string {
@@ -4080,7 +5696,7 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"\x05level\x18\x01 \x01(\tR\x05level\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12\x12\n" +
-	"\x04line\x18\x04 \x01(\x05R\x04line\"\xc3\x03\n" +
+	"\x04line\x18\x04 \x01(\x05R\x04line\"\x9d\x04\n" +
 	"\bDocument\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
@@ -4102,7 +5718,13 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"\vversion_tag\x18\x0f \x01(\tR\n" +
 	"versionTag\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x10 \x01(\tR\tupdatedAt\"\xbe\x02\n" +
+	"updated_at\x18\x10 \x01(\tR\tupdatedAt\x12\x19\n" +
+	"\bowner_id\x18\x11 \x01(\x03R\aownerId\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\x12 \x01(\tR\townerName\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\x13 \x01(\tR\n" +
+	"visibility\"\x98\x03\n" +
 	"\bTreeNode\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1b\n" +
@@ -4117,34 +5739,52 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	" \x03(\tR\x04tags\x12\x1d\n" +
 	"\n" +
 	"lint_count\x18\v \x01(\x05R\tlintCount\x120\n" +
-	"\bchildren\x18\f \x03(\v2\x14.trpc.kb.v1.TreeNodeR\bchildren\":\n" +
+	"\bchildren\x18\f \x03(\v2\x14.trpc.kb.v1.TreeNodeR\bchildren\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\r \x01(\tR\n" +
+	"visibility\x12\x19\n" +
+	"\bowner_id\x18\x0e \x01(\x03R\aownerId\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\x0f \x01(\tR\townerName\"[\n" +
 	"\x0eGetTreeRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
-	"\x05depth\x18\x02 \x01(\x05R\x05depth\"\x7f\n" +
+	"\x05depth\x18\x02 \x01(\x05R\x05depth\x12\x1f\n" +
+	"\vpublic_only\x18\x03 \x01(\bR\n" +
+	"publicOnly\"\x7f\n" +
 	"\x0fGetTreeResponse\x12*\n" +
 	"\x05nodes\x18\x01 \x03(\v2\x14.trpc.kb.v1.TreeNodeR\x05nodes\x12!\n" +
 	"\ftotal_skills\x18\x02 \x01(\x05R\vtotalSkills\x12\x1d\n" +
 	"\n" +
-	"total_docs\x18\x03 \x01(\x05R\ttotalDocs\"j\n" +
+	"total_docs\x18\x03 \x01(\x05R\ttotalDocs\"\x8b\x01\n" +
 	"\x14ListDocumentsRequest\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x10\n" +
 	"\x03tag\x18\x03 \x01(\tR\x03tag\x12\x16\n" +
-	"\x06prefix\x18\x04 \x01(\tR\x06prefix\"K\n" +
+	"\x06prefix\x18\x04 \x01(\tR\x06prefix\x12\x1f\n" +
+	"\vpublic_only\x18\x05 \x01(\bR\n" +
+	"publicOnly\"K\n" +
 	"\x15ListDocumentsResponse\x122\n" +
-	"\tdocuments\x18\x01 \x03(\v2\x14.trpc.kb.v1.DocumentR\tdocuments\"V\n" +
+	"\tdocuments\x18\x01 \x03(\v2\x14.trpc.kb.v1.DocumentR\tdocuments\"w\n" +
 	"\x12GetDocumentRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x18\n" +
-	"\asection\x18\x03 \x01(\tR\asection\"G\n" +
+	"\asection\x18\x03 \x01(\tR\asection\x12\x1f\n" +
+	"\vpublic_only\x18\x04 \x01(\bR\n" +
+	"publicOnly\"G\n" +
 	"\x13GetDocumentResponse\x120\n" +
-	"\bdocument\x18\x01 \x01(\v2\x14.trpc.kb.v1.DocumentR\bdocument\"\x87\x01\n" +
+	"\bdocument\x18\x01 \x01(\v2\x14.trpc.kb.v1.DocumentR\bdocument\"\xe1\x01\n" +
 	"\x15UpsertDocumentRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1d\n" +
 	"\n" +
 	"content_md\x18\x02 \x01(\tR\tcontentMd\x12%\n" +
 	"\x0ecommit_message\x18\x03 \x01(\tR\rcommitMessage\x12\x14\n" +
-	"\x05actor\x18\x04 \x01(\tR\x05actor\"i\n" +
+	"\x05actor\x18\x04 \x01(\tR\x05actor\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\x05 \x01(\tR\n" +
+	"visibility\x12\x19\n" +
+	"\bowner_id\x18\x06 \x01(\x03R\aownerId\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\a \x01(\tR\townerName\"i\n" +
 	"\x16UpsertDocumentResponse\x120\n" +
 	"\bdocument\x18\x01 \x01(\v2\x14.trpc.kb.v1.DocumentR\bdocument\x12\x1d\n" +
 	"\n" +
@@ -4156,7 +5796,20 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"\x16DeleteDocumentResponse\x12\x18\n" +
 	"\adeleted\x18\x01 \x01(\bR\adeleted\x12\x1d\n" +
 	"\n" +
-	"commit_sha\x18\x02 \x01(\tR\tcommitSha\"\x88\x02\n" +
+	"commit_sha\x18\x02 \x01(\tR\tcommitSha\"\xab\x01\n" +
+	"\x1cSetDocumentVisibilityRequest\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\x02 \x01(\tR\n" +
+	"visibility\x12\x14\n" +
+	"\x05actor\x18\x03 \x01(\tR\x05actor\x12\"\n" +
+	"\ractor_user_id\x18\x04 \x01(\x03R\vactorUserId\x12\x1d\n" +
+	"\n" +
+	"actor_role\x18\x05 \x01(\tR\tactorRole\"p\n" +
+	"\x1dSetDocumentVisibilityResponse\x120\n" +
+	"\bdocument\x18\x01 \x01(\v2\x14.trpc.kb.v1.DocumentR\bdocument\x12\x1d\n" +
+	"\n" +
+	"commit_sha\x18\x02 \x01(\tR\tcommitSha\"\xad\x03\n" +
 	"\tSkillFile\x12\x1d\n" +
 	"\n" +
 	"skill_slug\x18\x01 \x01(\tR\tskillSlug\x12\x14\n" +
@@ -4171,19 +5824,31 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"executable\x12\x18\n" +
 	"\acontent\x18\b \x01(\tR\acontent\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\tR\tupdatedAt\"A\n" +
+	"updated_at\x18\t \x01(\tR\tupdatedAt\x12\x1f\n" +
+	"\vraw_content\x18\n" +
+	" \x01(\fR\n" +
+	"rawContent\x12\x1b\n" +
+	"\tis_binary\x18\v \x01(\bR\bisBinary\x12!\n" +
+	"\fcontent_type\x18\f \x01(\tR\vcontentType\x12!\n" +
+	"\fstorage_mode\x18\r \x01(\tR\vstorageMode\x12\x1f\n" +
+	"\vstorage_key\x18\x0e \x01(\tR\n" +
+	"storageKey\"b\n" +
 	"\x15ListSkillFilesRequest\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
-	"\x05scope\x18\x02 \x01(\tR\x05scope\"x\n" +
+	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1f\n" +
+	"\vpublic_only\x18\x03 \x01(\bR\n" +
+	"publicOnly\"x\n" +
 	"\x16ListSkillFilesResponse\x12+\n" +
 	"\x05files\x18\x01 \x03(\v2\x15.trpc.kb.v1.SkillFileR\x05files\x121\n" +
-	"\tskill_doc\x18\x02 \x01(\v2\x14.trpc.kb.v1.DocumentR\bskillDoc\"Z\n" +
+	"\tskill_doc\x18\x02 \x01(\v2\x14.trpc.kb.v1.DocumentR\bskillDoc\"{\n" +
 	"\x13GetSkillFileRequest\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x19\n" +
-	"\brel_path\x18\x03 \x01(\tR\arelPath\"A\n" +
+	"\brel_path\x18\x03 \x01(\tR\arelPath\x12\x1f\n" +
+	"\vpublic_only\x18\x04 \x01(\bR\n" +
+	"publicOnly\"A\n" +
 	"\x14GetSkillFileResponse\x12)\n" +
-	"\x04file\x18\x01 \x01(\v2\x15.trpc.kb.v1.SkillFileR\x04file\"\xd4\x01\n" +
+	"\x04file\x18\x01 \x01(\v2\x15.trpc.kb.v1.SkillFileR\x04file\"\xef\x02\n" +
 	"\x16UpsertSkillFileRequest\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x19\n" +
@@ -4193,7 +5858,15 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"executable\x18\x05 \x01(\bR\n" +
 	"executable\x12%\n" +
 	"\x0ecommit_message\x18\x06 \x01(\tR\rcommitMessage\x12\x14\n" +
-	"\x05actor\x18\a \x01(\tR\x05actor\"\xa1\x01\n" +
+	"\x05actor\x18\a \x01(\tR\x05actor\x12\x1f\n" +
+	"\vraw_content\x18\b \x01(\fR\n" +
+	"rawContent\x12\x1b\n" +
+	"\tis_binary\x18\t \x01(\bR\bisBinary\x12!\n" +
+	"\fcontent_type\x18\n" +
+	" \x01(\tR\vcontentType\x12\x19\n" +
+	"\bowner_id\x18\v \x01(\x03R\aownerId\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\f \x01(\tR\townerName\"\xa1\x01\n" +
 	"\x17UpsertSkillFileResponse\x12)\n" +
 	"\x04file\x18\x01 \x01(\v2\x15.trpc.kb.v1.SkillFileR\x04file\x12<\n" +
 	"\rlint_warnings\x18\x02 \x03(\v2\x17.trpc.kb.v1.LintWarningR\flintWarnings\x12\x1d\n" +
@@ -4218,14 +5891,16 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"\x16CreateSkillTagResponse\x12\x19\n" +
 	"\btag_name\x18\x01 \x01(\tR\atagName\x12\x1d\n" +
 	"\n" +
-	"commit_sha\x18\x02 \x01(\tR\tcommitSha\"\x97\x01\n" +
+	"commit_sha\x18\x02 \x01(\tR\tcommitSha\"\xb8\x01\n" +
 	"\x16SearchDocumentsRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05scope\x18\x03 \x01(\tR\x05scope\x12\x10\n" +
 	"\x03tag\x18\x04 \x01(\tR\x03tag\x12\x16\n" +
 	"\x06domain\x18\x05 \x01(\tR\x06domain\x12\x13\n" +
-	"\x05top_k\x18\x06 \x01(\x05R\x04topK\"m\n" +
+	"\x05top_k\x18\x06 \x01(\x05R\x04topK\x12\x1f\n" +
+	"\vpublic_only\x18\a \x01(\bR\n" +
+	"publicOnly\"m\n" +
 	"\tSearchHit\x120\n" +
 	"\bdocument\x18\x01 \x01(\v2\x14.trpc.kb.v1.DocumentR\bdocument\x12\x14\n" +
 	"\x05score\x18\x02 \x01(\x01R\x05score\x12\x18\n" +
@@ -4272,7 +5947,7 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"\n" +
 	"executable\x18\x03 \x01(\bR\n" +
 	"executable\x12\x16\n" +
-	"\x06sha256\x18\x04 \x01(\tR\x06sha256\"\xd2\x01\n" +
+	"\x06sha256\x18\x04 \x01(\tR\x06sha256\"\xf2\x01\n" +
 	"\x0fSkillBundleItem\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12 \n" +
@@ -4281,9 +5956,14 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"versionTag\x12\x1f\n" +
 	"\vbundle_hash\x18\x05 \x01(\tR\n" +
 	"bundleHash\x121\n" +
-	"\x05files\x18\x06 \x03(\v2\x1b.trpc.kb.v1.SkillBundleFileR\x05files\"@\n" +
+	"\x05files\x18\x06 \x03(\v2\x1b.trpc.kb.v1.SkillBundleFileR\x05files\x12\x1e\n" +
+	"\n" +
+	"visibility\x18\a \x01(\tR\n" +
+	"visibility\"a\n" +
 	"\x15GetSkillBundleRequest\x12'\n" +
-	"\x0finclude_content\x18\x01 \x01(\bR\x0eincludeContent\"p\n" +
+	"\x0finclude_content\x18\x01 \x01(\bR\x0eincludeContent\x12\x1f\n" +
+	"\vpublic_only\x18\x02 \x01(\bR\n" +
+	"publicOnly\"p\n" +
 	"\x16GetSkillBundleResponse\x123\n" +
 	"\x06skills\x18\x01 \x03(\v2\x1b.trpc.kb.v1.SkillBundleItemR\x06skills\x12!\n" +
 	"\fgenerated_at\x18\x02 \x01(\tR\vgeneratedAt\"}\n" +
@@ -4323,13 +6003,16 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"updated_at\x18\f \x01(\tR\tupdatedAt\"\x1c\n" +
 	"\x1aListExternalSourcesRequest\"S\n" +
 	"\x1bListExternalSourcesResponse\x124\n" +
-	"\asources\x18\x01 \x03(\v2\x1a.trpc.kb.v1.ExternalSourceR\asources\"\x91\x01\n" +
+	"\asources\x18\x01 \x03(\v2\x1a.trpc.kb.v1.ExternalSourceR\asources\"\xcb\x01\n" +
 	"\x1aImportExternalSkillRequest\x12\x19\n" +
 	"\brepo_url\x18\x01 \x01(\tR\arepoUrl\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x16\n" +
 	"\x06subdir\x18\x03 \x01(\tR\x06subdir\x12\x12\n" +
 	"\x04slug\x18\x04 \x01(\tR\x04slug\x12\x14\n" +
-	"\x05actor\x18\x05 \x01(\tR\x05actor\"\xa2\x01\n" +
+	"\x05actor\x18\x05 \x01(\tR\x05actor\x12\x19\n" +
+	"\bowner_id\x18\x06 \x01(\x03R\aownerId\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\a \x01(\tR\townerName\"\xa2\x01\n" +
 	"\x1bImportExternalSkillResponse\x122\n" +
 	"\x06source\x18\x01 \x01(\v2\x1a.trpc.kb.v1.ExternalSourceR\x06source\x120\n" +
 	"\bdocument\x18\x02 \x01(\v2\x14.trpc.kb.v1.DocumentR\bdocument\x12\x1d\n" +
@@ -4348,16 +6031,103 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"\x19SyncExternalSkillResponse\x122\n" +
 	"\x06source\x18\x01 \x01(\v2\x1a.trpc.kb.v1.ExternalSourceR\x06source\x12\x1d\n" +
 	"\n" +
-	"commit_sha\x18\x02 \x01(\tR\tcommitSha\"e\n" +
+	"commit_sha\x18\x02 \x01(\tR\tcommitSha\"\x9f\x01\n" +
 	"\x18ForkExternalSkillRequest\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x1f\n" +
 	"\vtarget_slug\x18\x02 \x01(\tR\n" +
 	"targetSlug\x12\x14\n" +
-	"\x05actor\x18\x03 \x01(\tR\x05actor\"l\n" +
+	"\x05actor\x18\x03 \x01(\tR\x05actor\x12\x19\n" +
+	"\bowner_id\x18\x04 \x01(\x03R\aownerId\x12\x1d\n" +
+	"\n" +
+	"owner_name\x18\x05 \x01(\tR\townerName\"l\n" +
 	"\x19ForkExternalSkillResponse\x120\n" +
 	"\bdocument\x18\x01 \x01(\v2\x14.trpc.kb.v1.DocumentR\bdocument\x12\x1d\n" +
 	"\n" +
-	"commit_sha\x18\x02 \x01(\tR\tcommitSha\")\n" +
+	"commit_sha\x18\x02 \x01(\tR\tcommitSha\"\xc3\x01\n" +
+	"\bUserInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\tR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\tR\tupdatedAt\"Q\n" +
+	"\x17AuthenticateUserRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\"D\n" +
+	"\x18AuthenticateUserResponse\x12(\n" +
+	"\x04user\x18\x01 \x01(\v2\x14.trpc.kb.v1.UserInfoR\x04user\"$\n" +
+	"\x12GetUserByIDRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"?\n" +
+	"\x13GetUserByIDResponse\x12(\n" +
+	"\x04user\x18\x01 \x01(\v2\x14.trpc.kb.v1.UserInfoR\x04user\"6\n" +
+	"\x17ValidateAPITokenRequest\x12\x1b\n" +
+	"\traw_token\x18\x01 \x01(\tR\brawToken\"w\n" +
+	"\x18ValidateAPITokenResponse\x12(\n" +
+	"\x04user\x18\x01 \x01(\v2\x14.trpc.kb.v1.UserInfoR\x04user\x12\x16\n" +
+	"\x06scopes\x18\x02 \x01(\tR\x06scopes\x12\x19\n" +
+	"\btoken_id\x18\x03 \x01(\x03R\atokenId\"\x12\n" +
+	"\x10ListUsersRequest\"?\n" +
+	"\x11ListUsersResponse\x12*\n" +
+	"\x05users\x18\x01 \x03(\v2\x14.trpc.kb.v1.UserInfoR\x05users\"\x98\x01\n" +
+	"\x11CreateUserRequest\x12\x1a\n" +
+	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1a\n" +
+	"\bpassword\x18\x03 \x01(\tR\bpassword\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12\x14\n" +
+	"\x05actor\x18\x05 \x01(\tR\x05actor\">\n" +
+	"\x12CreateUserResponse\x12(\n" +
+	"\x04user\x18\x01 \x01(\v2\x14.trpc.kb.v1.UserInfoR\x04user\"\xab\x01\n" +
+	"\x11UpdateUserRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x12\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\x12\x16\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12!\n" +
+	"\fnew_password\x18\x05 \x01(\tR\vnewPassword\x12\x14\n" +
+	"\x05actor\x18\x06 \x01(\tR\x05actor\">\n" +
+	"\x12UpdateUserResponse\x12(\n" +
+	"\x04user\x18\x01 \x01(\v2\x14.trpc.kb.v1.UserInfoR\x04user\"y\n" +
+	"\x18ChangeOwnPasswordRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12!\n" +
+	"\fold_password\x18\x02 \x01(\tR\voldPassword\x12!\n" +
+	"\fnew_password\x18\x03 \x01(\tR\vnewPassword\"+\n" +
+	"\x19ChangeOwnPasswordResponse\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"\x85\x02\n" +
+	"\fAPITokenInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12!\n" +
+	"\ftoken_prefix\x18\x04 \x01(\tR\vtokenPrefix\x12\x16\n" +
+	"\x06scopes\x18\x05 \x01(\tR\x06scopes\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\tR\texpiresAt\x12 \n" +
+	"\flast_used_at\x18\a \x01(\tR\n" +
+	"lastUsedAt\x12\x1d\n" +
+	"\n" +
+	"revoked_at\x18\b \x01(\tR\trevokedAt\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\t \x01(\tR\tcreatedAt\"/\n" +
+	"\x14ListAPITokensRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\x03R\x06userId\"I\n" +
+	"\x15ListAPITokensResponse\x120\n" +
+	"\x06tokens\x18\x01 \x03(\v2\x18.trpc.kb.v1.APITokenInfoR\x06tokens\"\x95\x01\n" +
+	"\x15CreateAPITokenRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\x03R\x06userId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
+	"\x06scopes\x18\x03 \x01(\tR\x06scopes\x12!\n" +
+	"\fexpires_days\x18\x04 \x01(\x05R\vexpiresDays\x12\x14\n" +
+	"\x05actor\x18\x05 \x01(\tR\x05actor\"q\n" +
+	"\x16CreateAPITokenResponse\x12.\n" +
+	"\x05token\x18\x01 \x01(\v2\x18.trpc.kb.v1.APITokenInfoR\x05token\x12'\n" +
+	"\x0fplaintext_token\x18\x02 \x01(\tR\x0eplaintextToken\"V\n" +
+	"\x15RevokeAPITokenRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x14\n" +
+	"\x05actor\x18\x03 \x01(\tR\x05actor\"2\n" +
+	"\x16RevokeAPITokenResponse\x12\x18\n" +
+	"\arevoked\x18\x01 \x01(\bR\arevoked\")\n" +
 	"\x11ReindexAllRequest\x12\x14\n" +
 	"\x05actor\x18\x01 \x01(\tR\x05actor\"}\n" +
 	"\x12ReindexAllResponse\x12!\n" +
@@ -4396,14 +6166,15 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	" \x01(\tR\flastPushTime\x12;\n" +
 	"\n" +
 	"components\x18\v \x03(\v2\x1b.trpc.kb.v1.ComponentHealthR\n" +
-	"components2\xfc\x11\n" +
+	"components2\xc6\x19\n" +
 	"\x14KnowledgeBaseService\x12?\n" +
 	"\x06Health\x12\x19.trpc.kb.v1.HealthRequest\x1a\x1a.trpc.kb.v1.HealthResponse\x12B\n" +
 	"\aGetTree\x12\x1a.trpc.kb.v1.GetTreeRequest\x1a\x1b.trpc.kb.v1.GetTreeResponse\x12T\n" +
 	"\rListDocuments\x12 .trpc.kb.v1.ListDocumentsRequest\x1a!.trpc.kb.v1.ListDocumentsResponse\x12N\n" +
 	"\vGetDocument\x12\x1e.trpc.kb.v1.GetDocumentRequest\x1a\x1f.trpc.kb.v1.GetDocumentResponse\x12W\n" +
 	"\x0eUpsertDocument\x12!.trpc.kb.v1.UpsertDocumentRequest\x1a\".trpc.kb.v1.UpsertDocumentResponse\x12W\n" +
-	"\x0eDeleteDocument\x12!.trpc.kb.v1.DeleteDocumentRequest\x1a\".trpc.kb.v1.DeleteDocumentResponse\x12W\n" +
+	"\x0eDeleteDocument\x12!.trpc.kb.v1.DeleteDocumentRequest\x1a\".trpc.kb.v1.DeleteDocumentResponse\x12l\n" +
+	"\x15SetDocumentVisibility\x12(.trpc.kb.v1.SetDocumentVisibilityRequest\x1a).trpc.kb.v1.SetDocumentVisibilityResponse\x12W\n" +
 	"\x0eListSkillFiles\x12!.trpc.kb.v1.ListSkillFilesRequest\x1a\".trpc.kb.v1.ListSkillFilesResponse\x12Q\n" +
 	"\fGetSkillFile\x12\x1f.trpc.kb.v1.GetSkillFileRequest\x1a .trpc.kb.v1.GetSkillFileResponse\x12Z\n" +
 	"\x0fUpsertSkillFile\x12\".trpc.kb.v1.UpsertSkillFileRequest\x1a#.trpc.kb.v1.UpsertSkillFileResponse\x12Z\n" +
@@ -4421,7 +6192,19 @@ const file_kb_v1_kb_proto_rawDesc = "" +
 	"\x13ImportExternalSkill\x12&.trpc.kb.v1.ImportExternalSkillRequest\x1a'.trpc.kb.v1.ImportExternalSkillResponse\x12f\n" +
 	"\x13CheckExternalUpdate\x12&.trpc.kb.v1.CheckExternalUpdateRequest\x1a'.trpc.kb.v1.CheckExternalUpdateResponse\x12`\n" +
 	"\x11SyncExternalSkill\x12$.trpc.kb.v1.SyncExternalSkillRequest\x1a%.trpc.kb.v1.SyncExternalSkillResponse\x12`\n" +
-	"\x11ForkExternalSkill\x12$.trpc.kb.v1.ForkExternalSkillRequest\x1a%.trpc.kb.v1.ForkExternalSkillResponse\x12K\n" +
+	"\x11ForkExternalSkill\x12$.trpc.kb.v1.ForkExternalSkillRequest\x1a%.trpc.kb.v1.ForkExternalSkillResponse\x12]\n" +
+	"\x10AuthenticateUser\x12#.trpc.kb.v1.AuthenticateUserRequest\x1a$.trpc.kb.v1.AuthenticateUserResponse\x12N\n" +
+	"\vGetUserByID\x12\x1e.trpc.kb.v1.GetUserByIDRequest\x1a\x1f.trpc.kb.v1.GetUserByIDResponse\x12]\n" +
+	"\x10ValidateAPIToken\x12#.trpc.kb.v1.ValidateAPITokenRequest\x1a$.trpc.kb.v1.ValidateAPITokenResponse\x12H\n" +
+	"\tListUsers\x12\x1c.trpc.kb.v1.ListUsersRequest\x1a\x1d.trpc.kb.v1.ListUsersResponse\x12K\n" +
+	"\n" +
+	"CreateUser\x12\x1d.trpc.kb.v1.CreateUserRequest\x1a\x1e.trpc.kb.v1.CreateUserResponse\x12K\n" +
+	"\n" +
+	"UpdateUser\x12\x1d.trpc.kb.v1.UpdateUserRequest\x1a\x1e.trpc.kb.v1.UpdateUserResponse\x12`\n" +
+	"\x11ChangeOwnPassword\x12$.trpc.kb.v1.ChangeOwnPasswordRequest\x1a%.trpc.kb.v1.ChangeOwnPasswordResponse\x12T\n" +
+	"\rListAPITokens\x12 .trpc.kb.v1.ListAPITokensRequest\x1a!.trpc.kb.v1.ListAPITokensResponse\x12W\n" +
+	"\x0eCreateAPIToken\x12!.trpc.kb.v1.CreateAPITokenRequest\x1a\".trpc.kb.v1.CreateAPITokenResponse\x12W\n" +
+	"\x0eRevokeAPIToken\x12!.trpc.kb.v1.RevokeAPITokenRequest\x1a\".trpc.kb.v1.RevokeAPITokenResponse\x12K\n" +
 	"\n" +
 	"ReindexAll\x12\x1d.trpc.kb.v1.ReindexAllRequest\x1a\x1e.trpc.kb.v1.ReindexAllResponse\x12T\n" +
 	"\rListAuditLogs\x12 .trpc.kb.v1.ListAuditLogsRequest\x1a!.trpc.kb.v1.ListAuditLogsResponse\x12Z\n" +
@@ -4439,71 +6222,95 @@ func file_kb_v1_kb_proto_rawDescGZIP() []byte {
 	return file_kb_v1_kb_proto_rawDescData
 }
 
-var file_kb_v1_kb_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
+var file_kb_v1_kb_proto_msgTypes = make([]protoimpl.MessageInfo, 87)
 var file_kb_v1_kb_proto_goTypes = []any{
-	(*HealthRequest)(nil),               // 0: trpc.kb.v1.HealthRequest
-	(*ComponentHealth)(nil),             // 1: trpc.kb.v1.ComponentHealth
-	(*HealthResponse)(nil),              // 2: trpc.kb.v1.HealthResponse
-	(*LintWarning)(nil),                 // 3: trpc.kb.v1.LintWarning
-	(*Document)(nil),                    // 4: trpc.kb.v1.Document
-	(*TreeNode)(nil),                    // 5: trpc.kb.v1.TreeNode
-	(*GetTreeRequest)(nil),              // 6: trpc.kb.v1.GetTreeRequest
-	(*GetTreeResponse)(nil),             // 7: trpc.kb.v1.GetTreeResponse
-	(*ListDocumentsRequest)(nil),        // 8: trpc.kb.v1.ListDocumentsRequest
-	(*ListDocumentsResponse)(nil),       // 9: trpc.kb.v1.ListDocumentsResponse
-	(*GetDocumentRequest)(nil),          // 10: trpc.kb.v1.GetDocumentRequest
-	(*GetDocumentResponse)(nil),         // 11: trpc.kb.v1.GetDocumentResponse
-	(*UpsertDocumentRequest)(nil),       // 12: trpc.kb.v1.UpsertDocumentRequest
-	(*UpsertDocumentResponse)(nil),      // 13: trpc.kb.v1.UpsertDocumentResponse
-	(*DeleteDocumentRequest)(nil),       // 14: trpc.kb.v1.DeleteDocumentRequest
-	(*DeleteDocumentResponse)(nil),      // 15: trpc.kb.v1.DeleteDocumentResponse
-	(*SkillFile)(nil),                   // 16: trpc.kb.v1.SkillFile
-	(*ListSkillFilesRequest)(nil),       // 17: trpc.kb.v1.ListSkillFilesRequest
-	(*ListSkillFilesResponse)(nil),      // 18: trpc.kb.v1.ListSkillFilesResponse
-	(*GetSkillFileRequest)(nil),         // 19: trpc.kb.v1.GetSkillFileRequest
-	(*GetSkillFileResponse)(nil),        // 20: trpc.kb.v1.GetSkillFileResponse
-	(*UpsertSkillFileRequest)(nil),      // 21: trpc.kb.v1.UpsertSkillFileRequest
-	(*UpsertSkillFileResponse)(nil),     // 22: trpc.kb.v1.UpsertSkillFileResponse
-	(*DeleteSkillFileRequest)(nil),      // 23: trpc.kb.v1.DeleteSkillFileRequest
-	(*DeleteSkillFileResponse)(nil),     // 24: trpc.kb.v1.DeleteSkillFileResponse
-	(*CreateSkillTagRequest)(nil),       // 25: trpc.kb.v1.CreateSkillTagRequest
-	(*CreateSkillTagResponse)(nil),      // 26: trpc.kb.v1.CreateSkillTagResponse
-	(*SearchDocumentsRequest)(nil),      // 27: trpc.kb.v1.SearchDocumentsRequest
-	(*SearchHit)(nil),                   // 28: trpc.kb.v1.SearchHit
-	(*SearchDocumentsResponse)(nil),     // 29: trpc.kb.v1.SearchDocumentsResponse
-	(*GitCommit)(nil),                   // 30: trpc.kb.v1.GitCommit
-	(*ListGitHistoryRequest)(nil),       // 31: trpc.kb.v1.ListGitHistoryRequest
-	(*ListGitHistoryResponse)(nil),      // 32: trpc.kb.v1.ListGitHistoryResponse
-	(*GetGitDiffRequest)(nil),           // 33: trpc.kb.v1.GetGitDiffRequest
-	(*GetGitDiffResponse)(nil),          // 34: trpc.kb.v1.GetGitDiffResponse
-	(*RollbackDocumentRequest)(nil),     // 35: trpc.kb.v1.RollbackDocumentRequest
-	(*RollbackDocumentResponse)(nil),    // 36: trpc.kb.v1.RollbackDocumentResponse
-	(*SkillBundleFile)(nil),             // 37: trpc.kb.v1.SkillBundleFile
-	(*SkillBundleItem)(nil),             // 38: trpc.kb.v1.SkillBundleItem
-	(*GetSkillBundleRequest)(nil),       // 39: trpc.kb.v1.GetSkillBundleRequest
-	(*GetSkillBundleResponse)(nil),      // 40: trpc.kb.v1.GetSkillBundleResponse
-	(*UploadAssetRequest)(nil),          // 41: trpc.kb.v1.UploadAssetRequest
-	(*UploadAssetResponse)(nil),         // 42: trpc.kb.v1.UploadAssetResponse
-	(*GetAssetRequest)(nil),             // 43: trpc.kb.v1.GetAssetRequest
-	(*GetAssetResponse)(nil),            // 44: trpc.kb.v1.GetAssetResponse
-	(*ExternalSource)(nil),              // 45: trpc.kb.v1.ExternalSource
-	(*ListExternalSourcesRequest)(nil),  // 46: trpc.kb.v1.ListExternalSourcesRequest
-	(*ListExternalSourcesResponse)(nil), // 47: trpc.kb.v1.ListExternalSourcesResponse
-	(*ImportExternalSkillRequest)(nil),  // 48: trpc.kb.v1.ImportExternalSkillRequest
-	(*ImportExternalSkillResponse)(nil), // 49: trpc.kb.v1.ImportExternalSkillResponse
-	(*CheckExternalUpdateRequest)(nil),  // 50: trpc.kb.v1.CheckExternalUpdateRequest
-	(*CheckExternalUpdateResponse)(nil), // 51: trpc.kb.v1.CheckExternalUpdateResponse
-	(*SyncExternalSkillRequest)(nil),    // 52: trpc.kb.v1.SyncExternalSkillRequest
-	(*SyncExternalSkillResponse)(nil),   // 53: trpc.kb.v1.SyncExternalSkillResponse
-	(*ForkExternalSkillRequest)(nil),    // 54: trpc.kb.v1.ForkExternalSkillRequest
-	(*ForkExternalSkillResponse)(nil),   // 55: trpc.kb.v1.ForkExternalSkillResponse
-	(*ReindexAllRequest)(nil),           // 56: trpc.kb.v1.ReindexAllRequest
-	(*ReindexAllResponse)(nil),          // 57: trpc.kb.v1.ReindexAllResponse
-	(*AuditLog)(nil),                    // 58: trpc.kb.v1.AuditLog
-	(*ListAuditLogsRequest)(nil),        // 59: trpc.kb.v1.ListAuditLogsRequest
-	(*ListAuditLogsResponse)(nil),       // 60: trpc.kb.v1.ListAuditLogsResponse
-	(*GetSystemStatusRequest)(nil),      // 61: trpc.kb.v1.GetSystemStatusRequest
-	(*GetSystemStatusResponse)(nil),     // 62: trpc.kb.v1.GetSystemStatusResponse
+	(*HealthRequest)(nil),                 // 0: trpc.kb.v1.HealthRequest
+	(*ComponentHealth)(nil),               // 1: trpc.kb.v1.ComponentHealth
+	(*HealthResponse)(nil),                // 2: trpc.kb.v1.HealthResponse
+	(*LintWarning)(nil),                   // 3: trpc.kb.v1.LintWarning
+	(*Document)(nil),                      // 4: trpc.kb.v1.Document
+	(*TreeNode)(nil),                      // 5: trpc.kb.v1.TreeNode
+	(*GetTreeRequest)(nil),                // 6: trpc.kb.v1.GetTreeRequest
+	(*GetTreeResponse)(nil),               // 7: trpc.kb.v1.GetTreeResponse
+	(*ListDocumentsRequest)(nil),          // 8: trpc.kb.v1.ListDocumentsRequest
+	(*ListDocumentsResponse)(nil),         // 9: trpc.kb.v1.ListDocumentsResponse
+	(*GetDocumentRequest)(nil),            // 10: trpc.kb.v1.GetDocumentRequest
+	(*GetDocumentResponse)(nil),           // 11: trpc.kb.v1.GetDocumentResponse
+	(*UpsertDocumentRequest)(nil),         // 12: trpc.kb.v1.UpsertDocumentRequest
+	(*UpsertDocumentResponse)(nil),        // 13: trpc.kb.v1.UpsertDocumentResponse
+	(*DeleteDocumentRequest)(nil),         // 14: trpc.kb.v1.DeleteDocumentRequest
+	(*DeleteDocumentResponse)(nil),        // 15: trpc.kb.v1.DeleteDocumentResponse
+	(*SetDocumentVisibilityRequest)(nil),  // 16: trpc.kb.v1.SetDocumentVisibilityRequest
+	(*SetDocumentVisibilityResponse)(nil), // 17: trpc.kb.v1.SetDocumentVisibilityResponse
+	(*SkillFile)(nil),                     // 18: trpc.kb.v1.SkillFile
+	(*ListSkillFilesRequest)(nil),         // 19: trpc.kb.v1.ListSkillFilesRequest
+	(*ListSkillFilesResponse)(nil),        // 20: trpc.kb.v1.ListSkillFilesResponse
+	(*GetSkillFileRequest)(nil),           // 21: trpc.kb.v1.GetSkillFileRequest
+	(*GetSkillFileResponse)(nil),          // 22: trpc.kb.v1.GetSkillFileResponse
+	(*UpsertSkillFileRequest)(nil),        // 23: trpc.kb.v1.UpsertSkillFileRequest
+	(*UpsertSkillFileResponse)(nil),       // 24: trpc.kb.v1.UpsertSkillFileResponse
+	(*DeleteSkillFileRequest)(nil),        // 25: trpc.kb.v1.DeleteSkillFileRequest
+	(*DeleteSkillFileResponse)(nil),       // 26: trpc.kb.v1.DeleteSkillFileResponse
+	(*CreateSkillTagRequest)(nil),         // 27: trpc.kb.v1.CreateSkillTagRequest
+	(*CreateSkillTagResponse)(nil),        // 28: trpc.kb.v1.CreateSkillTagResponse
+	(*SearchDocumentsRequest)(nil),        // 29: trpc.kb.v1.SearchDocumentsRequest
+	(*SearchHit)(nil),                     // 30: trpc.kb.v1.SearchHit
+	(*SearchDocumentsResponse)(nil),       // 31: trpc.kb.v1.SearchDocumentsResponse
+	(*GitCommit)(nil),                     // 32: trpc.kb.v1.GitCommit
+	(*ListGitHistoryRequest)(nil),         // 33: trpc.kb.v1.ListGitHistoryRequest
+	(*ListGitHistoryResponse)(nil),        // 34: trpc.kb.v1.ListGitHistoryResponse
+	(*GetGitDiffRequest)(nil),             // 35: trpc.kb.v1.GetGitDiffRequest
+	(*GetGitDiffResponse)(nil),            // 36: trpc.kb.v1.GetGitDiffResponse
+	(*RollbackDocumentRequest)(nil),       // 37: trpc.kb.v1.RollbackDocumentRequest
+	(*RollbackDocumentResponse)(nil),      // 38: trpc.kb.v1.RollbackDocumentResponse
+	(*SkillBundleFile)(nil),               // 39: trpc.kb.v1.SkillBundleFile
+	(*SkillBundleItem)(nil),               // 40: trpc.kb.v1.SkillBundleItem
+	(*GetSkillBundleRequest)(nil),         // 41: trpc.kb.v1.GetSkillBundleRequest
+	(*GetSkillBundleResponse)(nil),        // 42: trpc.kb.v1.GetSkillBundleResponse
+	(*UploadAssetRequest)(nil),            // 43: trpc.kb.v1.UploadAssetRequest
+	(*UploadAssetResponse)(nil),           // 44: trpc.kb.v1.UploadAssetResponse
+	(*GetAssetRequest)(nil),               // 45: trpc.kb.v1.GetAssetRequest
+	(*GetAssetResponse)(nil),              // 46: trpc.kb.v1.GetAssetResponse
+	(*ExternalSource)(nil),                // 47: trpc.kb.v1.ExternalSource
+	(*ListExternalSourcesRequest)(nil),    // 48: trpc.kb.v1.ListExternalSourcesRequest
+	(*ListExternalSourcesResponse)(nil),   // 49: trpc.kb.v1.ListExternalSourcesResponse
+	(*ImportExternalSkillRequest)(nil),    // 50: trpc.kb.v1.ImportExternalSkillRequest
+	(*ImportExternalSkillResponse)(nil),   // 51: trpc.kb.v1.ImportExternalSkillResponse
+	(*CheckExternalUpdateRequest)(nil),    // 52: trpc.kb.v1.CheckExternalUpdateRequest
+	(*CheckExternalUpdateResponse)(nil),   // 53: trpc.kb.v1.CheckExternalUpdateResponse
+	(*SyncExternalSkillRequest)(nil),      // 54: trpc.kb.v1.SyncExternalSkillRequest
+	(*SyncExternalSkillResponse)(nil),     // 55: trpc.kb.v1.SyncExternalSkillResponse
+	(*ForkExternalSkillRequest)(nil),      // 56: trpc.kb.v1.ForkExternalSkillRequest
+	(*ForkExternalSkillResponse)(nil),     // 57: trpc.kb.v1.ForkExternalSkillResponse
+	(*UserInfo)(nil),                      // 58: trpc.kb.v1.UserInfo
+	(*AuthenticateUserRequest)(nil),       // 59: trpc.kb.v1.AuthenticateUserRequest
+	(*AuthenticateUserResponse)(nil),      // 60: trpc.kb.v1.AuthenticateUserResponse
+	(*GetUserByIDRequest)(nil),            // 61: trpc.kb.v1.GetUserByIDRequest
+	(*GetUserByIDResponse)(nil),           // 62: trpc.kb.v1.GetUserByIDResponse
+	(*ValidateAPITokenRequest)(nil),       // 63: trpc.kb.v1.ValidateAPITokenRequest
+	(*ValidateAPITokenResponse)(nil),      // 64: trpc.kb.v1.ValidateAPITokenResponse
+	(*ListUsersRequest)(nil),              // 65: trpc.kb.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),             // 66: trpc.kb.v1.ListUsersResponse
+	(*CreateUserRequest)(nil),             // 67: trpc.kb.v1.CreateUserRequest
+	(*CreateUserResponse)(nil),            // 68: trpc.kb.v1.CreateUserResponse
+	(*UpdateUserRequest)(nil),             // 69: trpc.kb.v1.UpdateUserRequest
+	(*UpdateUserResponse)(nil),            // 70: trpc.kb.v1.UpdateUserResponse
+	(*ChangeOwnPasswordRequest)(nil),      // 71: trpc.kb.v1.ChangeOwnPasswordRequest
+	(*ChangeOwnPasswordResponse)(nil),     // 72: trpc.kb.v1.ChangeOwnPasswordResponse
+	(*APITokenInfo)(nil),                  // 73: trpc.kb.v1.APITokenInfo
+	(*ListAPITokensRequest)(nil),          // 74: trpc.kb.v1.ListAPITokensRequest
+	(*ListAPITokensResponse)(nil),         // 75: trpc.kb.v1.ListAPITokensResponse
+	(*CreateAPITokenRequest)(nil),         // 76: trpc.kb.v1.CreateAPITokenRequest
+	(*CreateAPITokenResponse)(nil),        // 77: trpc.kb.v1.CreateAPITokenResponse
+	(*RevokeAPITokenRequest)(nil),         // 78: trpc.kb.v1.RevokeAPITokenRequest
+	(*RevokeAPITokenResponse)(nil),        // 79: trpc.kb.v1.RevokeAPITokenResponse
+	(*ReindexAllRequest)(nil),             // 80: trpc.kb.v1.ReindexAllRequest
+	(*ReindexAllResponse)(nil),            // 81: trpc.kb.v1.ReindexAllResponse
+	(*AuditLog)(nil),                      // 82: trpc.kb.v1.AuditLog
+	(*ListAuditLogsRequest)(nil),          // 83: trpc.kb.v1.ListAuditLogsRequest
+	(*ListAuditLogsResponse)(nil),         // 84: trpc.kb.v1.ListAuditLogsResponse
+	(*GetSystemStatusRequest)(nil),        // 85: trpc.kb.v1.GetSystemStatusRequest
+	(*GetSystemStatusResponse)(nil),       // 86: trpc.kb.v1.GetSystemStatusResponse
 }
 var file_kb_v1_kb_proto_depIdxs = []int32{
 	1,  // 0: trpc.kb.v1.HealthResponse.components:type_name -> trpc.kb.v1.ComponentHealth
@@ -4513,82 +6320,113 @@ var file_kb_v1_kb_proto_depIdxs = []int32{
 	4,  // 4: trpc.kb.v1.ListDocumentsResponse.documents:type_name -> trpc.kb.v1.Document
 	4,  // 5: trpc.kb.v1.GetDocumentResponse.document:type_name -> trpc.kb.v1.Document
 	4,  // 6: trpc.kb.v1.UpsertDocumentResponse.document:type_name -> trpc.kb.v1.Document
-	16, // 7: trpc.kb.v1.ListSkillFilesResponse.files:type_name -> trpc.kb.v1.SkillFile
-	4,  // 8: trpc.kb.v1.ListSkillFilesResponse.skill_doc:type_name -> trpc.kb.v1.Document
-	16, // 9: trpc.kb.v1.GetSkillFileResponse.file:type_name -> trpc.kb.v1.SkillFile
-	16, // 10: trpc.kb.v1.UpsertSkillFileResponse.file:type_name -> trpc.kb.v1.SkillFile
-	3,  // 11: trpc.kb.v1.UpsertSkillFileResponse.lint_warnings:type_name -> trpc.kb.v1.LintWarning
-	4,  // 12: trpc.kb.v1.SearchHit.document:type_name -> trpc.kb.v1.Document
-	28, // 13: trpc.kb.v1.SearchDocumentsResponse.hits:type_name -> trpc.kb.v1.SearchHit
-	30, // 14: trpc.kb.v1.ListGitHistoryResponse.commits:type_name -> trpc.kb.v1.GitCommit
-	4,  // 15: trpc.kb.v1.RollbackDocumentResponse.document:type_name -> trpc.kb.v1.Document
-	37, // 16: trpc.kb.v1.SkillBundleItem.files:type_name -> trpc.kb.v1.SkillBundleFile
-	38, // 17: trpc.kb.v1.GetSkillBundleResponse.skills:type_name -> trpc.kb.v1.SkillBundleItem
-	45, // 18: trpc.kb.v1.ListExternalSourcesResponse.sources:type_name -> trpc.kb.v1.ExternalSource
-	45, // 19: trpc.kb.v1.ImportExternalSkillResponse.source:type_name -> trpc.kb.v1.ExternalSource
-	4,  // 20: trpc.kb.v1.ImportExternalSkillResponse.document:type_name -> trpc.kb.v1.Document
-	45, // 21: trpc.kb.v1.CheckExternalUpdateResponse.source:type_name -> trpc.kb.v1.ExternalSource
-	45, // 22: trpc.kb.v1.SyncExternalSkillResponse.source:type_name -> trpc.kb.v1.ExternalSource
-	4,  // 23: trpc.kb.v1.ForkExternalSkillResponse.document:type_name -> trpc.kb.v1.Document
-	58, // 24: trpc.kb.v1.ListAuditLogsResponse.logs:type_name -> trpc.kb.v1.AuditLog
-	1,  // 25: trpc.kb.v1.GetSystemStatusResponse.components:type_name -> trpc.kb.v1.ComponentHealth
-	0,  // 26: trpc.kb.v1.KnowledgeBaseService.Health:input_type -> trpc.kb.v1.HealthRequest
-	6,  // 27: trpc.kb.v1.KnowledgeBaseService.GetTree:input_type -> trpc.kb.v1.GetTreeRequest
-	8,  // 28: trpc.kb.v1.KnowledgeBaseService.ListDocuments:input_type -> trpc.kb.v1.ListDocumentsRequest
-	10, // 29: trpc.kb.v1.KnowledgeBaseService.GetDocument:input_type -> trpc.kb.v1.GetDocumentRequest
-	12, // 30: trpc.kb.v1.KnowledgeBaseService.UpsertDocument:input_type -> trpc.kb.v1.UpsertDocumentRequest
-	14, // 31: trpc.kb.v1.KnowledgeBaseService.DeleteDocument:input_type -> trpc.kb.v1.DeleteDocumentRequest
-	17, // 32: trpc.kb.v1.KnowledgeBaseService.ListSkillFiles:input_type -> trpc.kb.v1.ListSkillFilesRequest
-	19, // 33: trpc.kb.v1.KnowledgeBaseService.GetSkillFile:input_type -> trpc.kb.v1.GetSkillFileRequest
-	21, // 34: trpc.kb.v1.KnowledgeBaseService.UpsertSkillFile:input_type -> trpc.kb.v1.UpsertSkillFileRequest
-	23, // 35: trpc.kb.v1.KnowledgeBaseService.DeleteSkillFile:input_type -> trpc.kb.v1.DeleteSkillFileRequest
-	25, // 36: trpc.kb.v1.KnowledgeBaseService.CreateSkillTag:input_type -> trpc.kb.v1.CreateSkillTagRequest
-	27, // 37: trpc.kb.v1.KnowledgeBaseService.SearchDocuments:input_type -> trpc.kb.v1.SearchDocumentsRequest
-	31, // 38: trpc.kb.v1.KnowledgeBaseService.ListGitHistory:input_type -> trpc.kb.v1.ListGitHistoryRequest
-	33, // 39: trpc.kb.v1.KnowledgeBaseService.GetGitDiff:input_type -> trpc.kb.v1.GetGitDiffRequest
-	35, // 40: trpc.kb.v1.KnowledgeBaseService.RollbackDocument:input_type -> trpc.kb.v1.RollbackDocumentRequest
-	39, // 41: trpc.kb.v1.KnowledgeBaseService.GetSkillBundle:input_type -> trpc.kb.v1.GetSkillBundleRequest
-	41, // 42: trpc.kb.v1.KnowledgeBaseService.UploadAsset:input_type -> trpc.kb.v1.UploadAssetRequest
-	43, // 43: trpc.kb.v1.KnowledgeBaseService.GetAsset:input_type -> trpc.kb.v1.GetAssetRequest
-	46, // 44: trpc.kb.v1.KnowledgeBaseService.ListExternalSources:input_type -> trpc.kb.v1.ListExternalSourcesRequest
-	48, // 45: trpc.kb.v1.KnowledgeBaseService.ImportExternalSkill:input_type -> trpc.kb.v1.ImportExternalSkillRequest
-	50, // 46: trpc.kb.v1.KnowledgeBaseService.CheckExternalUpdate:input_type -> trpc.kb.v1.CheckExternalUpdateRequest
-	52, // 47: trpc.kb.v1.KnowledgeBaseService.SyncExternalSkill:input_type -> trpc.kb.v1.SyncExternalSkillRequest
-	54, // 48: trpc.kb.v1.KnowledgeBaseService.ForkExternalSkill:input_type -> trpc.kb.v1.ForkExternalSkillRequest
-	56, // 49: trpc.kb.v1.KnowledgeBaseService.ReindexAll:input_type -> trpc.kb.v1.ReindexAllRequest
-	59, // 50: trpc.kb.v1.KnowledgeBaseService.ListAuditLogs:input_type -> trpc.kb.v1.ListAuditLogsRequest
-	61, // 51: trpc.kb.v1.KnowledgeBaseService.GetSystemStatus:input_type -> trpc.kb.v1.GetSystemStatusRequest
-	2,  // 52: trpc.kb.v1.KnowledgeBaseService.Health:output_type -> trpc.kb.v1.HealthResponse
-	7,  // 53: trpc.kb.v1.KnowledgeBaseService.GetTree:output_type -> trpc.kb.v1.GetTreeResponse
-	9,  // 54: trpc.kb.v1.KnowledgeBaseService.ListDocuments:output_type -> trpc.kb.v1.ListDocumentsResponse
-	11, // 55: trpc.kb.v1.KnowledgeBaseService.GetDocument:output_type -> trpc.kb.v1.GetDocumentResponse
-	13, // 56: trpc.kb.v1.KnowledgeBaseService.UpsertDocument:output_type -> trpc.kb.v1.UpsertDocumentResponse
-	15, // 57: trpc.kb.v1.KnowledgeBaseService.DeleteDocument:output_type -> trpc.kb.v1.DeleteDocumentResponse
-	18, // 58: trpc.kb.v1.KnowledgeBaseService.ListSkillFiles:output_type -> trpc.kb.v1.ListSkillFilesResponse
-	20, // 59: trpc.kb.v1.KnowledgeBaseService.GetSkillFile:output_type -> trpc.kb.v1.GetSkillFileResponse
-	22, // 60: trpc.kb.v1.KnowledgeBaseService.UpsertSkillFile:output_type -> trpc.kb.v1.UpsertSkillFileResponse
-	24, // 61: trpc.kb.v1.KnowledgeBaseService.DeleteSkillFile:output_type -> trpc.kb.v1.DeleteSkillFileResponse
-	26, // 62: trpc.kb.v1.KnowledgeBaseService.CreateSkillTag:output_type -> trpc.kb.v1.CreateSkillTagResponse
-	29, // 63: trpc.kb.v1.KnowledgeBaseService.SearchDocuments:output_type -> trpc.kb.v1.SearchDocumentsResponse
-	32, // 64: trpc.kb.v1.KnowledgeBaseService.ListGitHistory:output_type -> trpc.kb.v1.ListGitHistoryResponse
-	34, // 65: trpc.kb.v1.KnowledgeBaseService.GetGitDiff:output_type -> trpc.kb.v1.GetGitDiffResponse
-	36, // 66: trpc.kb.v1.KnowledgeBaseService.RollbackDocument:output_type -> trpc.kb.v1.RollbackDocumentResponse
-	40, // 67: trpc.kb.v1.KnowledgeBaseService.GetSkillBundle:output_type -> trpc.kb.v1.GetSkillBundleResponse
-	42, // 68: trpc.kb.v1.KnowledgeBaseService.UploadAsset:output_type -> trpc.kb.v1.UploadAssetResponse
-	44, // 69: trpc.kb.v1.KnowledgeBaseService.GetAsset:output_type -> trpc.kb.v1.GetAssetResponse
-	47, // 70: trpc.kb.v1.KnowledgeBaseService.ListExternalSources:output_type -> trpc.kb.v1.ListExternalSourcesResponse
-	49, // 71: trpc.kb.v1.KnowledgeBaseService.ImportExternalSkill:output_type -> trpc.kb.v1.ImportExternalSkillResponse
-	51, // 72: trpc.kb.v1.KnowledgeBaseService.CheckExternalUpdate:output_type -> trpc.kb.v1.CheckExternalUpdateResponse
-	53, // 73: trpc.kb.v1.KnowledgeBaseService.SyncExternalSkill:output_type -> trpc.kb.v1.SyncExternalSkillResponse
-	55, // 74: trpc.kb.v1.KnowledgeBaseService.ForkExternalSkill:output_type -> trpc.kb.v1.ForkExternalSkillResponse
-	57, // 75: trpc.kb.v1.KnowledgeBaseService.ReindexAll:output_type -> trpc.kb.v1.ReindexAllResponse
-	60, // 76: trpc.kb.v1.KnowledgeBaseService.ListAuditLogs:output_type -> trpc.kb.v1.ListAuditLogsResponse
-	62, // 77: trpc.kb.v1.KnowledgeBaseService.GetSystemStatus:output_type -> trpc.kb.v1.GetSystemStatusResponse
-	52, // [52:78] is the sub-list for method output_type
-	26, // [26:52] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	4,  // 7: trpc.kb.v1.SetDocumentVisibilityResponse.document:type_name -> trpc.kb.v1.Document
+	18, // 8: trpc.kb.v1.ListSkillFilesResponse.files:type_name -> trpc.kb.v1.SkillFile
+	4,  // 9: trpc.kb.v1.ListSkillFilesResponse.skill_doc:type_name -> trpc.kb.v1.Document
+	18, // 10: trpc.kb.v1.GetSkillFileResponse.file:type_name -> trpc.kb.v1.SkillFile
+	18, // 11: trpc.kb.v1.UpsertSkillFileResponse.file:type_name -> trpc.kb.v1.SkillFile
+	3,  // 12: trpc.kb.v1.UpsertSkillFileResponse.lint_warnings:type_name -> trpc.kb.v1.LintWarning
+	4,  // 13: trpc.kb.v1.SearchHit.document:type_name -> trpc.kb.v1.Document
+	30, // 14: trpc.kb.v1.SearchDocumentsResponse.hits:type_name -> trpc.kb.v1.SearchHit
+	32, // 15: trpc.kb.v1.ListGitHistoryResponse.commits:type_name -> trpc.kb.v1.GitCommit
+	4,  // 16: trpc.kb.v1.RollbackDocumentResponse.document:type_name -> trpc.kb.v1.Document
+	39, // 17: trpc.kb.v1.SkillBundleItem.files:type_name -> trpc.kb.v1.SkillBundleFile
+	40, // 18: trpc.kb.v1.GetSkillBundleResponse.skills:type_name -> trpc.kb.v1.SkillBundleItem
+	47, // 19: trpc.kb.v1.ListExternalSourcesResponse.sources:type_name -> trpc.kb.v1.ExternalSource
+	47, // 20: trpc.kb.v1.ImportExternalSkillResponse.source:type_name -> trpc.kb.v1.ExternalSource
+	4,  // 21: trpc.kb.v1.ImportExternalSkillResponse.document:type_name -> trpc.kb.v1.Document
+	47, // 22: trpc.kb.v1.CheckExternalUpdateResponse.source:type_name -> trpc.kb.v1.ExternalSource
+	47, // 23: trpc.kb.v1.SyncExternalSkillResponse.source:type_name -> trpc.kb.v1.ExternalSource
+	4,  // 24: trpc.kb.v1.ForkExternalSkillResponse.document:type_name -> trpc.kb.v1.Document
+	58, // 25: trpc.kb.v1.AuthenticateUserResponse.user:type_name -> trpc.kb.v1.UserInfo
+	58, // 26: trpc.kb.v1.GetUserByIDResponse.user:type_name -> trpc.kb.v1.UserInfo
+	58, // 27: trpc.kb.v1.ValidateAPITokenResponse.user:type_name -> trpc.kb.v1.UserInfo
+	58, // 28: trpc.kb.v1.ListUsersResponse.users:type_name -> trpc.kb.v1.UserInfo
+	58, // 29: trpc.kb.v1.CreateUserResponse.user:type_name -> trpc.kb.v1.UserInfo
+	58, // 30: trpc.kb.v1.UpdateUserResponse.user:type_name -> trpc.kb.v1.UserInfo
+	73, // 31: trpc.kb.v1.ListAPITokensResponse.tokens:type_name -> trpc.kb.v1.APITokenInfo
+	73, // 32: trpc.kb.v1.CreateAPITokenResponse.token:type_name -> trpc.kb.v1.APITokenInfo
+	82, // 33: trpc.kb.v1.ListAuditLogsResponse.logs:type_name -> trpc.kb.v1.AuditLog
+	1,  // 34: trpc.kb.v1.GetSystemStatusResponse.components:type_name -> trpc.kb.v1.ComponentHealth
+	0,  // 35: trpc.kb.v1.KnowledgeBaseService.Health:input_type -> trpc.kb.v1.HealthRequest
+	6,  // 36: trpc.kb.v1.KnowledgeBaseService.GetTree:input_type -> trpc.kb.v1.GetTreeRequest
+	8,  // 37: trpc.kb.v1.KnowledgeBaseService.ListDocuments:input_type -> trpc.kb.v1.ListDocumentsRequest
+	10, // 38: trpc.kb.v1.KnowledgeBaseService.GetDocument:input_type -> trpc.kb.v1.GetDocumentRequest
+	12, // 39: trpc.kb.v1.KnowledgeBaseService.UpsertDocument:input_type -> trpc.kb.v1.UpsertDocumentRequest
+	14, // 40: trpc.kb.v1.KnowledgeBaseService.DeleteDocument:input_type -> trpc.kb.v1.DeleteDocumentRequest
+	16, // 41: trpc.kb.v1.KnowledgeBaseService.SetDocumentVisibility:input_type -> trpc.kb.v1.SetDocumentVisibilityRequest
+	19, // 42: trpc.kb.v1.KnowledgeBaseService.ListSkillFiles:input_type -> trpc.kb.v1.ListSkillFilesRequest
+	21, // 43: trpc.kb.v1.KnowledgeBaseService.GetSkillFile:input_type -> trpc.kb.v1.GetSkillFileRequest
+	23, // 44: trpc.kb.v1.KnowledgeBaseService.UpsertSkillFile:input_type -> trpc.kb.v1.UpsertSkillFileRequest
+	25, // 45: trpc.kb.v1.KnowledgeBaseService.DeleteSkillFile:input_type -> trpc.kb.v1.DeleteSkillFileRequest
+	27, // 46: trpc.kb.v1.KnowledgeBaseService.CreateSkillTag:input_type -> trpc.kb.v1.CreateSkillTagRequest
+	29, // 47: trpc.kb.v1.KnowledgeBaseService.SearchDocuments:input_type -> trpc.kb.v1.SearchDocumentsRequest
+	33, // 48: trpc.kb.v1.KnowledgeBaseService.ListGitHistory:input_type -> trpc.kb.v1.ListGitHistoryRequest
+	35, // 49: trpc.kb.v1.KnowledgeBaseService.GetGitDiff:input_type -> trpc.kb.v1.GetGitDiffRequest
+	37, // 50: trpc.kb.v1.KnowledgeBaseService.RollbackDocument:input_type -> trpc.kb.v1.RollbackDocumentRequest
+	41, // 51: trpc.kb.v1.KnowledgeBaseService.GetSkillBundle:input_type -> trpc.kb.v1.GetSkillBundleRequest
+	43, // 52: trpc.kb.v1.KnowledgeBaseService.UploadAsset:input_type -> trpc.kb.v1.UploadAssetRequest
+	45, // 53: trpc.kb.v1.KnowledgeBaseService.GetAsset:input_type -> trpc.kb.v1.GetAssetRequest
+	48, // 54: trpc.kb.v1.KnowledgeBaseService.ListExternalSources:input_type -> trpc.kb.v1.ListExternalSourcesRequest
+	50, // 55: trpc.kb.v1.KnowledgeBaseService.ImportExternalSkill:input_type -> trpc.kb.v1.ImportExternalSkillRequest
+	52, // 56: trpc.kb.v1.KnowledgeBaseService.CheckExternalUpdate:input_type -> trpc.kb.v1.CheckExternalUpdateRequest
+	54, // 57: trpc.kb.v1.KnowledgeBaseService.SyncExternalSkill:input_type -> trpc.kb.v1.SyncExternalSkillRequest
+	56, // 58: trpc.kb.v1.KnowledgeBaseService.ForkExternalSkill:input_type -> trpc.kb.v1.ForkExternalSkillRequest
+	59, // 59: trpc.kb.v1.KnowledgeBaseService.AuthenticateUser:input_type -> trpc.kb.v1.AuthenticateUserRequest
+	61, // 60: trpc.kb.v1.KnowledgeBaseService.GetUserByID:input_type -> trpc.kb.v1.GetUserByIDRequest
+	63, // 61: trpc.kb.v1.KnowledgeBaseService.ValidateAPIToken:input_type -> trpc.kb.v1.ValidateAPITokenRequest
+	65, // 62: trpc.kb.v1.KnowledgeBaseService.ListUsers:input_type -> trpc.kb.v1.ListUsersRequest
+	67, // 63: trpc.kb.v1.KnowledgeBaseService.CreateUser:input_type -> trpc.kb.v1.CreateUserRequest
+	69, // 64: trpc.kb.v1.KnowledgeBaseService.UpdateUser:input_type -> trpc.kb.v1.UpdateUserRequest
+	71, // 65: trpc.kb.v1.KnowledgeBaseService.ChangeOwnPassword:input_type -> trpc.kb.v1.ChangeOwnPasswordRequest
+	74, // 66: trpc.kb.v1.KnowledgeBaseService.ListAPITokens:input_type -> trpc.kb.v1.ListAPITokensRequest
+	76, // 67: trpc.kb.v1.KnowledgeBaseService.CreateAPIToken:input_type -> trpc.kb.v1.CreateAPITokenRequest
+	78, // 68: trpc.kb.v1.KnowledgeBaseService.RevokeAPIToken:input_type -> trpc.kb.v1.RevokeAPITokenRequest
+	80, // 69: trpc.kb.v1.KnowledgeBaseService.ReindexAll:input_type -> trpc.kb.v1.ReindexAllRequest
+	83, // 70: trpc.kb.v1.KnowledgeBaseService.ListAuditLogs:input_type -> trpc.kb.v1.ListAuditLogsRequest
+	85, // 71: trpc.kb.v1.KnowledgeBaseService.GetSystemStatus:input_type -> trpc.kb.v1.GetSystemStatusRequest
+	2,  // 72: trpc.kb.v1.KnowledgeBaseService.Health:output_type -> trpc.kb.v1.HealthResponse
+	7,  // 73: trpc.kb.v1.KnowledgeBaseService.GetTree:output_type -> trpc.kb.v1.GetTreeResponse
+	9,  // 74: trpc.kb.v1.KnowledgeBaseService.ListDocuments:output_type -> trpc.kb.v1.ListDocumentsResponse
+	11, // 75: trpc.kb.v1.KnowledgeBaseService.GetDocument:output_type -> trpc.kb.v1.GetDocumentResponse
+	13, // 76: trpc.kb.v1.KnowledgeBaseService.UpsertDocument:output_type -> trpc.kb.v1.UpsertDocumentResponse
+	15, // 77: trpc.kb.v1.KnowledgeBaseService.DeleteDocument:output_type -> trpc.kb.v1.DeleteDocumentResponse
+	17, // 78: trpc.kb.v1.KnowledgeBaseService.SetDocumentVisibility:output_type -> trpc.kb.v1.SetDocumentVisibilityResponse
+	20, // 79: trpc.kb.v1.KnowledgeBaseService.ListSkillFiles:output_type -> trpc.kb.v1.ListSkillFilesResponse
+	22, // 80: trpc.kb.v1.KnowledgeBaseService.GetSkillFile:output_type -> trpc.kb.v1.GetSkillFileResponse
+	24, // 81: trpc.kb.v1.KnowledgeBaseService.UpsertSkillFile:output_type -> trpc.kb.v1.UpsertSkillFileResponse
+	26, // 82: trpc.kb.v1.KnowledgeBaseService.DeleteSkillFile:output_type -> trpc.kb.v1.DeleteSkillFileResponse
+	28, // 83: trpc.kb.v1.KnowledgeBaseService.CreateSkillTag:output_type -> trpc.kb.v1.CreateSkillTagResponse
+	31, // 84: trpc.kb.v1.KnowledgeBaseService.SearchDocuments:output_type -> trpc.kb.v1.SearchDocumentsResponse
+	34, // 85: trpc.kb.v1.KnowledgeBaseService.ListGitHistory:output_type -> trpc.kb.v1.ListGitHistoryResponse
+	36, // 86: trpc.kb.v1.KnowledgeBaseService.GetGitDiff:output_type -> trpc.kb.v1.GetGitDiffResponse
+	38, // 87: trpc.kb.v1.KnowledgeBaseService.RollbackDocument:output_type -> trpc.kb.v1.RollbackDocumentResponse
+	42, // 88: trpc.kb.v1.KnowledgeBaseService.GetSkillBundle:output_type -> trpc.kb.v1.GetSkillBundleResponse
+	44, // 89: trpc.kb.v1.KnowledgeBaseService.UploadAsset:output_type -> trpc.kb.v1.UploadAssetResponse
+	46, // 90: trpc.kb.v1.KnowledgeBaseService.GetAsset:output_type -> trpc.kb.v1.GetAssetResponse
+	49, // 91: trpc.kb.v1.KnowledgeBaseService.ListExternalSources:output_type -> trpc.kb.v1.ListExternalSourcesResponse
+	51, // 92: trpc.kb.v1.KnowledgeBaseService.ImportExternalSkill:output_type -> trpc.kb.v1.ImportExternalSkillResponse
+	53, // 93: trpc.kb.v1.KnowledgeBaseService.CheckExternalUpdate:output_type -> trpc.kb.v1.CheckExternalUpdateResponse
+	55, // 94: trpc.kb.v1.KnowledgeBaseService.SyncExternalSkill:output_type -> trpc.kb.v1.SyncExternalSkillResponse
+	57, // 95: trpc.kb.v1.KnowledgeBaseService.ForkExternalSkill:output_type -> trpc.kb.v1.ForkExternalSkillResponse
+	60, // 96: trpc.kb.v1.KnowledgeBaseService.AuthenticateUser:output_type -> trpc.kb.v1.AuthenticateUserResponse
+	62, // 97: trpc.kb.v1.KnowledgeBaseService.GetUserByID:output_type -> trpc.kb.v1.GetUserByIDResponse
+	64, // 98: trpc.kb.v1.KnowledgeBaseService.ValidateAPIToken:output_type -> trpc.kb.v1.ValidateAPITokenResponse
+	66, // 99: trpc.kb.v1.KnowledgeBaseService.ListUsers:output_type -> trpc.kb.v1.ListUsersResponse
+	68, // 100: trpc.kb.v1.KnowledgeBaseService.CreateUser:output_type -> trpc.kb.v1.CreateUserResponse
+	70, // 101: trpc.kb.v1.KnowledgeBaseService.UpdateUser:output_type -> trpc.kb.v1.UpdateUserResponse
+	72, // 102: trpc.kb.v1.KnowledgeBaseService.ChangeOwnPassword:output_type -> trpc.kb.v1.ChangeOwnPasswordResponse
+	75, // 103: trpc.kb.v1.KnowledgeBaseService.ListAPITokens:output_type -> trpc.kb.v1.ListAPITokensResponse
+	77, // 104: trpc.kb.v1.KnowledgeBaseService.CreateAPIToken:output_type -> trpc.kb.v1.CreateAPITokenResponse
+	79, // 105: trpc.kb.v1.KnowledgeBaseService.RevokeAPIToken:output_type -> trpc.kb.v1.RevokeAPITokenResponse
+	81, // 106: trpc.kb.v1.KnowledgeBaseService.ReindexAll:output_type -> trpc.kb.v1.ReindexAllResponse
+	84, // 107: trpc.kb.v1.KnowledgeBaseService.ListAuditLogs:output_type -> trpc.kb.v1.ListAuditLogsResponse
+	86, // 108: trpc.kb.v1.KnowledgeBaseService.GetSystemStatus:output_type -> trpc.kb.v1.GetSystemStatusResponse
+	72, // [72:109] is the sub-list for method output_type
+	35, // [35:72] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_kb_v1_kb_proto_init() }
@@ -4602,7 +6440,7 @@ func file_kb_v1_kb_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_kb_v1_kb_proto_rawDesc), len(file_kb_v1_kb_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   63,
+			NumMessages:   87,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

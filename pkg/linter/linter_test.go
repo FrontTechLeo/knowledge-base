@@ -53,6 +53,7 @@ func TestParseMarkdownKB(t *testing.T) {
 	content := `---
 title: 中文检索测试文档
 tags: [mysql, ngram]
+visibility: public
 ---
 
 # 忽略的副标题
@@ -60,10 +61,14 @@ tags: [mysql, ngram]
 这是一段用于验证摘要提取的中文正文内容。
 `
 	parsed := ParseMarkdown(content, "fallback")
-	if parsed.Title != "中文检索测试文档" {
-		t.Fatalf("unexpected title: %q", parsed.Title)
+	if parsed.Title != "中文检索测试文档" || parsed.Visibility != "public" {
+		t.Fatalf("unexpected parsed metadata: %+v", parsed)
 	}
 	if !strings.Contains(parsed.Summary, "中文正文内容") {
 		t.Fatalf("unexpected summary: %q", parsed.Summary)
+	}
+	updated := SetFrontmatterField(content, "visibility", "private")
+	if ParseMarkdown(updated, "fallback").Visibility != "private" {
+		t.Fatalf("SetFrontmatterField did not update visibility: %s", updated)
 	}
 }

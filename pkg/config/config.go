@@ -20,12 +20,16 @@ type Config struct {
 	HTTPPort        string
 	MetricsPort     string
 
-	// Auth
-	AuthMode  string // none | token
-	AuthToken string
+	// Bootstrap Admin & Auth
+	AuthMode          string
+	AuthToken         string
+	InitAdminUser     string
+	InitAdminPassword string
 
 	// Storage & Dependencies
 	RepoDir             string
+	MaxGitBinaryBytes   int
+	CLIBinDir           string
 	GiteaContentRepoURL string
 	GiteaWebBaseURL     string
 
@@ -54,6 +58,10 @@ func LoadFromEnv(serviceName string) *Config {
 
 	redisDB, _ := strconv.Atoi(getEnvOrDefault("REDIS_DB", "3"))
 	minioSSL := strings.EqualFold(os.Getenv("MINIO_USE_SSL"), "true")
+	maxGitBin, _ := strconv.Atoi(getEnvOrDefault("MAX_GIT_BINARY_BYTES", strconv.Itoa(2*1024*1024)))
+	if maxGitBin <= 0 {
+		maxGitBin = 2 * 1024 * 1024
+	}
 
 	defaultMetrics := ":19193"
 	if serviceName == "kb-gateway" {
@@ -62,15 +70,19 @@ func LoadFromEnv(serviceName string) *Config {
 
 	return &Config{
 		ServiceName:         serviceName,
-		Version:             getEnvOrDefault("APP_VERSION", "0.1.0"),
+		Version:             getEnvOrDefault("APP_VERSION", "0.2.0"),
 		PodIP:               podIP,
 		PolarisAddr:         polarisAddr,
 		KBServiceTarget:     getEnvOrDefault("KB_SERVICE_TARGET", "polarismesh://trpc.kb.v1.KnowledgeBaseService"),
 		HTTPPort:            getEnvOrDefault("HTTP_PORT", ":18180"),
 		MetricsPort:         getEnvOrDefault("METRICS_PORT", defaultMetrics),
-		AuthMode:            strings.ToLower(getEnvOrDefault("AUTH_MODE", "none")),
+		AuthMode:            strings.ToLower(getEnvOrDefault("AUTH_MODE", "rbac")),
 		AuthToken:           os.Getenv("KB_AUTH_TOKEN"),
+		InitAdminUser:       getEnvOrDefault("INIT_ADMIN_USER", "admin"),
+		InitAdminPassword:   getEnvOrDefault("INIT_ADMIN_PASSWORD", "admin123"),
 		RepoDir:             getEnvOrDefault("KB_REPO_DIR", "./data/repo"),
+		MaxGitBinaryBytes:   maxGitBin,
+		CLIBinDir:           getEnvOrDefault("KB_CLI_BIN_DIR", "/app/cli-bin"),
 		GiteaContentRepoURL: strings.TrimSpace(os.Getenv("GITEA_CONTENT_REPO_URL")),
 		GiteaWebBaseURL:     strings.TrimSpace(os.Getenv("GITEA_WEB_BASE_URL")),
 		MySQLDSN:            getEnvOrDefault("MYSQL_DSN", "root:root@tcp(127.0.0.1:3306)/knowledge_base?parseTime=true&charset=utf8mb4&loc=Local"),

@@ -6,17 +6,20 @@ import {
   FileText,
   Folder,
   GitBranch,
+  Globe,
   ImagePlus,
+  Lock,
   Plus,
   Save,
   Trash2,
 } from 'lucide-react';
-import { api, KBDocument, TreeNode } from '../api/client';
+import { api, KBDocument, TreeNode, UserInfo } from '../api/client';
 import { CodeEditor } from '../components/CodeEditor';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { ModalDialog } from '../components/ModalDialog';
 
 interface KnowledgeViewProps {
+  user: UserInfo | null;
   selectedPath?: string;
   onSelectPath: (path: string) => void;
   onToggleGitDrawer: () => void;
@@ -26,6 +29,7 @@ interface KnowledgeViewProps {
 }
 
 export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
+  user,
   selectedPath,
   onSelectPath,
   onToggleGitDrawer,
@@ -37,15 +41,26 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   const [doc, setDoc] = useState<KBDocument | null>(null);
   const [content, setContent] = useState<string>('');
   const [savedContent, setSavedContent] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split');
+  const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>(user ? 'split' : 'preview');
   const [saving, setSaving] = useState(false);
 
   const [newDocOpen, setNewDocOpen] = useState(false);
   const [newDocPath, setNewDocPath] = useState('notes/my-doc.md');
   const [newDocTitle, setNewDocTitle] = useState('');
+  const [newDocVis, setNewDocVis] = useState<'private' | 'public'>('private');
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const canEdit = !!user && (user.role === 'admin' || user.role === 'editor');
+  const canToggleVis =
+    !!user &&
+    !!doc &&
+    (user.role === 'admin' || (user.role === 'editor' && (doc.owner_id === 0 || doc.owner_id === user.id)));
+
+  useEffect(() => {
+    setViewMode(canEdit ? 'split' : 'preview');
+  }, [canEdit]);
 
   const flattenDocs = (nodes: TreeNode[]): TreeNode[] => {
     const out: TreeNode[] = [];
@@ -64,6 +79,8 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
       const all = flattenDocs(nodes);
       if (all.length > 0 && (!selectedPath || !all.some((d) => d.path === selectedPath))) {
         onSelectPath(all[0].path);
+      } else if (all.length === 0) {
+        setDoc(null);
       }
     } catch (e) {
       notify(`加载知识库目录失败: ${(e as Error).message}`);
@@ -73,7 +90,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   useEffect(() => {
     void loadTree();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshSignal]);
+  }, [refreshSignal, user?.id]);
 
   useEffect(() => {
     if (!selectedPath || !selectedPath.startsWith('knowledge/')) return;
@@ -85,10 +102,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
         setSavedContent(res.document.content_md);
       })
       .catch((e) => notify(`读取文档失败: ${(e as Error).message}`));
-  }, [selectedPath, refreshSignal, notify]);
+  }, [selectedPath, refreshSignal, user?.id, notify]);
 
   const handleSave = async () => {
-    if (!doc || saving) return;
+    if (!doc || !canEdit || saving) return;
     setSaving(true);
     try {
       const res = await api.upsertDocument(doc.path, content, `docs: update ${doc.path}`);
@@ -103,7 +120,23 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
     }
   };
 
+  const handleToggleVisibility = async () => {
+    if (!doc || !canToggleVis) return;
+    const nextVis = doc.visibility === 'public' ? 'private' : 'public';
+    try {
+      const res = await api.setVisibility(doc.path, nextVis);
+      setDoc(res.document);
+      setContent(res.document.content_md);
+      setSavedContent(res.document.content_md);
+      notify(`文档已设为 ${nextVis === 'public' ? '公开' : '私有'}`);
+      await loadTree();
+    } catch (err) {
+      notify(`切换可见性失败: ${(err as Error).message}`);
+    }
+  };
+
   const handleUploadFile = async (file: File): Promise<string | null> => {
+    if (!canEdit) return null;
     try {
       const res = await api.uploadAsset(file);
       notify(`图片/附件已上传到 MinIO: ${res.key}`);
@@ -120,9 +153,9 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
     if (!rel.startsWith('knowledge/')) rel = 'knowledge/' + rel;
     if (!rel.endsWith('.md')) rel += '.md';
     const title = newDocTitle.trim() || rel.split('/').pop()?.replace(/\.md$/, '') || 'Untitled';
-    const body = `---\ntitle: ${title}\ntags: [notes]\nsummary: ${title}\n---\n\n# ${title}\n\n在这里撰写面向 Agent 的结构化知识文档。\n`;
+    const body = `---\ntitle: ${title}\ntags: [notes]\nvisibility: ${newDocVis}\nsummary: ${title}\n---\n\n# ${title}\n\n在这里撰写面向 Agent 的结构化知识文档。\n`;
     try {
-      await api.upsertDocument(rel, body, `docs: create ${rel}`);
+      await api.upsertDocument(rel, body, `docs: create ${rel}`, newDocVis);
       setNewDocOpen(false);
       setNewDocTitle('');
       notify(`已新建文档 ${rel}`);
@@ -186,7 +219,11 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
           onClick={() => onSelectPath(n.path)}
         >
           <span style={{ display: 'flex', alignItems: 'center', gap: '6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            <FileText size={13} /> {n.title || n.name}
+            {n.visibility === 'public' ? <Globe size={12} /> : <Lock size={12} />}
+            <FileText size={13} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {n.title || n.name}
+            </span>
           </span>
         </button>
       );
@@ -202,9 +239,11 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
           <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <BookOpen size={14} /> Knowledge Base
           </span>
-          <button type="button" className="btn btn-icon" onClick={() => setNewDocOpen(true)} title="新建文档">
-            <Plus size={14} />
-          </button>
+          {canEdit && (
+            <button type="button" className="btn btn-icon" onClick={() => setNewDocOpen(true)} title="新建文档">
+              <Plus size={14} />
+            </button>
+          )}
         </div>
 
         <div className="scroller" style={{ flex: 1, overflow: 'auto', padding: '8px' }}>
@@ -225,7 +264,17 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
               文档大纲
             </div>
             {headings.map((h, i) => (
-              <div key={i} style={{ fontSize: '12px', color: 'var(--text-secondary)', padding: '1px 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div
+                key={i}
+                style={{
+                  fontSize: '12px',
+                  color: 'var(--text-secondary)',
+                  padding: '1px 0',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 • {h}
               </div>
             ))}
@@ -235,13 +284,19 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
 
       <section className="main-pane">
         {!doc ? (
-          <div style={{ padding: '40px', color: 'var(--text-muted)' }}>请选择或新建一篇知识库文档</div>
+          <div style={{ padding: '40px', color: 'var(--text-muted)' }}>
+            {user ? '请选择或新建一篇知识库文档' : '当前暂无公开文档，请登录后查看私有文档'}
+          </div>
         ) : (
           <>
             <div className="pane-toolbar">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <strong style={{ fontSize: '14px' }}>{doc.title || doc.path}</strong>
                 <code style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>{doc.path}</code>
+                <span className={`badge ${doc.visibility === 'public' ? 'ok' : ''}`}>
+                  {doc.visibility === 'public' ? <Globe size={11} /> : <Lock size={11} />}
+                  {doc.visibility === 'public' ? '公开' : '私有'}
+                </span>
                 {doc.tags?.map((t) => (
                   <span key={t} className="badge accent">
                     #{t}
@@ -251,26 +306,36 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*,.pdf,.txt,.md"
-                  style={{ display: 'none' }}
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (f) {
-                      const url = await handleUploadFile(f);
-                      if (url) {
-                        const mdLink = f.type.startsWith('image/') ? `\n![${f.name}](${url})\n` : `\n[${f.name}](${url})\n`;
-                        setContent((prev) => prev + mdLink);
-                      }
-                    }
-                    e.target.value = '';
-                  }}
-                />
-                <button type="button" className="btn" onClick={() => fileInputRef.current?.click()}>
-                  <ImagePlus size={14} /> 上传附件
-                </button>
+                {canEdit && (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*,.pdf,.txt,.md"
+                      style={{ display: 'none' }}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          const url = await handleUploadFile(f);
+                          if (url) {
+                            const mdLink = f.type.startsWith('image/') ? `\n![${f.name}](${url})\n` : `\n[${f.name}](${url})\n`;
+                            setContent((prev) => prev + mdLink);
+                          }
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                    <button type="button" className="btn" onClick={() => fileInputRef.current?.click()}>
+                      <ImagePlus size={14} /> 插入图片/附件
+                    </button>
+                  </>
+                )}
+                {canToggleVis && (
+                  <button type="button" className="btn" onClick={() => void handleToggleVisibility()}>
+                    {doc.visibility === 'public' ? <Lock size={14} /> : <Globe size={14} />}
+                    {doc.visibility === 'public' ? '设为私有' : '设为公开'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn"
@@ -284,12 +349,16 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                 <button type="button" className="btn" onClick={onToggleGitDrawer}>
                   <GitBranch size={14} /> Git 历史
                 </button>
-                <button type="button" className="btn btn-danger" onClick={() => setDeleteOpen(true)}>
-                  <Trash2 size={14} /> 删除
-                </button>
-                <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void handleSave()}>
-                  <Save size={14} /> {saving ? '保存中...' : '保存并提交'}
-                </button>
+                {canEdit && (
+                  <>
+                    <button type="button" className="btn btn-danger" onClick={() => setDeleteOpen(true)}>
+                      <Trash2 size={14} /> 删除
+                    </button>
+                    <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void handleSave()}>
+                      <Save size={14} /> {saving ? '保存中...' : '保存并提交'}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -300,8 +369,9 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
                     value={content}
                     onChange={setContent}
                     onSave={() => void handleSave()}
-                    onUploadFile={handleUploadFile}
+                    onUploadFile={canEdit ? handleUploadFile : undefined}
                     filename={doc.path}
+                    readOnly={!canEdit}
                     isDark={isDark}
                   />
                 </div>
@@ -340,6 +410,19 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
               value={newDocTitle}
               onChange={(e) => setNewDocTitle(e.target.value)}
             />
+          </div>
+          <div>
+            <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+              可见性 (visibility)
+            </label>
+            <select
+              className="select"
+              value={newDocVis}
+              onChange={(e) => setNewDocVis(e.target.value as 'private' | 'public')}
+            >
+              <option value="private">private（团队私有，需登录或 Token）</option>
+              <option value="public">public（公开，免凭证查看）</option>
+            </select>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <button type="button" className="btn" onClick={() => setNewDocOpen(false)}>

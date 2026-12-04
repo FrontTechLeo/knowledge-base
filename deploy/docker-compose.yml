@@ -20,6 +20,9 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:-kb-assets}
       MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
       POLARIS_ADDR: ${POLARIS_ADDR:-polaris-standalone:8091}
+      INIT_ADMIN_USER: ${INIT_ADMIN_USER:-admin}
+      INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:-admin123}
+      MAX_GIT_BINARY_BYTES: ${MAX_GIT_BINARY_BYTES:-2097152}
       GITEA_CONTENT_REPO_URL: ${GITEA_CONTENT_REPO_URL:-}
       GITEA_WEB_BASE_URL: ${GITEA_WEB_BASE_URL:-http://192.168.137.240:3000/gitea_admin/kb-content}
     volumes:
@@ -50,7 +53,11 @@ services:
       METRICS_PORT: ":18190"
       POLARIS_ADDR: ${POLARIS_ADDR:-polaris-standalone:8091}
       KB_SERVICE_TARGET: ${KB_SERVICE_TARGET:-polarismesh://trpc.kb.v1.KnowledgeBaseService}
-      AUTH_MODE: ${AUTH_MODE:-none}
+      REDIS_ADDR: ${REDIS_ADDR:-local-redis:6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-3}
+      KB_CLI_BIN_DIR: /app/cli-bin
+      AUTH_MODE: ${AUTH_MODE:-rbac}
       KB_AUTH_TOKEN: ${KB_AUTH_TOKEN:-}
     ports:
       - "127.0.0.1:${KB_GATEWAY_PORT:-18180}:18180"

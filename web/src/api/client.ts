@@ -5,6 +5,28 @@ export interface LintWarning {
   line: number;
 }
 
+export interface UserInfo {
+  id: number;
+  username: string;
+  display_name: string;
+  role: 'admin' | 'editor' | 'viewer' | string;
+  status?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface APITokenInfo {
+  id: number;
+  user_id: number;
+  name: string;
+  token_prefix: string;
+  scopes: 'read' | 'read_write' | string;
+  expires_at?: string;
+  last_used_at?: string;
+  revoked_at?: string;
+  created_at: string;
+}
+
 export interface KBDocument {
   id: number;
   path: string;
@@ -21,6 +43,9 @@ export interface KBDocument {
   lint_warnings: LintWarning[];
   git_sha: string;
   version_tag: string;
+  owner_id: number;
+  owner_name: string;
+  visibility: 'public' | 'private' | string;
   updated_at: string;
 }
 
@@ -36,6 +61,9 @@ export interface TreeNode {
   summary?: string;
   tags?: string[];
   lint_count?: number;
+  visibility?: 'public' | 'private' | string;
+  owner_id?: number;
+  owner_name?: string;
   children?: TreeNode[];
 }
 
@@ -48,6 +76,10 @@ export interface SkillFile {
   sha256: string;
   executable: boolean;
   content?: string;
+  is_binary?: boolean;
+  content_type?: string;
+  storage_mode?: 'git' | 'minio' | string;
+  storage_key?: string;
   updated_at: string;
 }
 
@@ -134,12 +166,49 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  authStatus: () => request<{ auth_mode: string; authenticated: boolean }>('/api/v1/auth/status'),
-  authLogin: (token: string) =>
-    request<{ ok: boolean }>('/api/v1/auth/login', {
+  authMe: () => request<{ auth_mode: string; authenticated: boolean; user: UserInfo | null }>('/api/v1/auth/me'),
+  authLogin: (username: string, password: string) =>
+    request<{ ok: boolean; user: UserInfo }>('/api/v1/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ username, password }),
+    }),
+  authLogout: () =>
+    request<{ ok: boolean }>('/api/v1/auth/logout', {
+      method: 'POST',
+    }),
+  changePassword: (old_password: string, new_password: string) =>
+    request<{ ok: boolean }>('/api/v1/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ old_password, new_password }),
+    }),
+
+  listTokens: () => request<{ tokens: APITokenInfo[] }>('/api/v1/tokens'),
+  createToken: (name: string, scopes: 'read' | 'read_write', expires_days = 0) =>
+    request<{ token: APITokenInfo; plaintext_token: string }>('/api/v1/tokens', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, scopes, expires_days }),
+    }),
+  revokeToken: (id: number) =>
+    request<{ revoked: boolean }>(`/api/v1/tokens/${id}`, { method: 'DELETE' }),
+
+  listUsers: () => request<{ users: UserInfo[] }>('/api/v1/admin/users'),
+  createUser: (payload: { username: string; display_name: string; password: string; role: string }) =>
+    request<{ user: UserInfo }>('/api/v1/admin/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateUser: (
+    id: number,
+    payload: { display_name?: string; role?: string; status?: string; new_password?: string },
+  ) =>
+    request<{ user: UserInfo }>(`/api/v1/admin/users/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     }),
 
   getTree: (path = '') =>
@@ -160,11 +229,18 @@ export const api = {
   getDocument: (path: string) =>
     request<{ document: KBDocument }>(`/api/v1/documents/content?path=${encodeURIComponent(path)}`),
 
-  upsertDocument: (path: string, content_md: string, commit_message = '') =>
+  upsertDocument: (path: string, content_md: string, commit_message = '', visibility = '') =>
     request<{ document: KBDocument; commit_sha: string }>('/api/v1/documents/content', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path, content_md, commit_message }),
+      body: JSON.stringify({ path, content_md, commit_message, visibility }),
+    }),
+
+  setVisibility: (path: string, visibility: 'public' | 'private') =>
+    request<{ document: KBDocument; commit_sha: string }>('/api/v1/documents/visibility', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, visibility }),
     }),
 
   deleteDocument: (path: string) =>
@@ -185,6 +261,11 @@ export const api = {
       }`,
     ),
 
+  skillDownloadUrl: (slug: string, rel_path: string, scope = '', inline = false) =>
+    `/api/v1/skills/${encodeURIComponent(slug)}/download?rel_path=${encodeURIComponent(rel_path)}${
+      scope ? `&scope=${encodeURIComponent(scope)}` : ''
+    }${inline ? '&inline=1' : ''}`,
+
   upsertSkillFile: (
     slug: string,
     payload: { scope: string; rel_path: string; content: string; executable?: boolean; commit_message?: string },
@@ -197,6 +278,24 @@ export const api = {
         body: JSON.stringify(payload),
       },
     ),
+
+  uploadSkillFile: async (
+    slug: string,
+    scope: string,
+    relPath: string,
+    file: File,
+    executable: boolean,
+  ) => {
+    const fd = new FormData();
+    fd.append('scope', scope);
+    fd.append('rel_path', relPath);
+    fd.append('executable', executable ? 'true' : 'false');
+    fd.append('file', file);
+    return request<{ file: SkillFile; lint_warnings: LintWarning[]; commit_sha: string }>(
+      `/api/v1/skills/${encodeURIComponent(slug)}/upload`,
+      { method: 'POST', body: fd },
+    );
+  },
 
   deleteSkillFile: (slug: string, rel_path: string, scope = '') =>
     request<{ deleted: boolean }>(

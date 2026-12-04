@@ -1,23 +1,30 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Download,
   Eye,
-  FileCode2,
   FilePlus2,
   GitBranch,
+  Globe,
+  ImagePlus,
+  Lock,
+  Package,
   Plus,
   Save,
   Tag,
   Trash2,
+  Upload,
   Wrench,
 } from 'lucide-react';
-import { api, KBDocument, LintWarning, SkillFile } from '../api/client';
+import { api, KBDocument, LintWarning, SkillFile, UserInfo } from '../api/client';
 import { CodeEditor } from '../components/CodeEditor';
 import { MarkdownPreview } from '../components/MarkdownPreview';
 import { ModalDialog } from '../components/ModalDialog';
+import { SkillFileTree } from '../components/SkillFileTree';
 
 interface SkillsViewProps {
+  user: UserInfo | null;
   selectedPath?: string;
   onSelectPath: (path: string) => void;
   onToggleGitDrawer: () => void;
@@ -27,6 +34,7 @@ interface SkillsViewProps {
 }
 
 export const SkillsView: React.FC<SkillsViewProps> = ({
+  user,
   selectedPath,
   onSelectPath,
   onToggleGitDrawer,
@@ -37,6 +45,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   const [skills, setSkills] = useState<KBDocument[]>([]);
   const [files, setFiles] = useState<SkillFile[]>([]);
   const [activeRelPath, setActiveRelPath] = useState<string>('SKILL.md');
+  const [activeFileMeta, setActiveFileMeta] = useState<SkillFile | null>(null);
   const [content, setContent] = useState<string>('');
   const [savedContent, setSavedContent] = useState<string>('');
   const [executable, setExecutable] = useState<boolean>(false);
@@ -48,10 +57,18 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   const [newSkillOpen, setNewSkillOpen] = useState(false);
   const [newSkillSlug, setNewSkillSlug] = useState('');
   const [newSkillDelivery, setNewSkillDelivery] = useState<'local' | 'mcp-only'>('local');
+  const [newSkillVisibility, setNewSkillVisibility] = useState<'private' | 'public'>('private');
   const [newSkillDesc, setNewSkillDesc] = useState('');
 
   const [newFileOpen, setNewFileOpen] = useState(false);
   const [newFileRelPath, setNewFileRelPath] = useState('scripts/helper.sh');
+
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [uploadTargetDir, setUploadTargetDir] = useState('bin');
+  const [uploadCustomName, setUploadCustomName] = useState('');
+  const [uploadExec, setUploadExec] = useState(true);
+  const [uploadPickedFile, setUploadPickedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const [tagDialogOpen, setTagDialogOpen] = useState(false);
   const [tagVersion, setTagVersion] = useState('v1.0.0');
@@ -59,10 +76,20 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
 
   const [deleteSkillOpen, setDeleteSkillOpen] = useState(false);
 
+  const mdImgInputRef = useRef<HTMLInputElement>(null);
+
+  const canEdit = !!user && (user.role === 'admin' || user.role === 'editor');
+
   const selectedSkill = useMemo(() => {
     if (!skills.length) return undefined;
     return skills.find((s) => s.path === selectedPath) || skills[0];
   }, [skills, selectedPath]);
+
+  const canToggleVisibility =
+    !!user &&
+    !!selectedSkill &&
+    (user.role === 'admin' ||
+      (user.role === 'editor' && (selectedSkill.owner_id === 0 || selectedSkill.owner_id === user.id)));
 
   const loadSkills = async () => {
     try {
@@ -70,7 +97,8 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
       const list = res.documents || [];
       setSkills(list);
       if (list.length > 0 && (!selectedPath || !list.some((s) => s.path === selectedPath))) {
-        onSelectPath(list[0].path);
+        const preferred = list.find((s) => s.scope === 'personal') || list[0];
+        onSelectPath(preferred.path);
       }
     } catch (e) {
       notify(`加载 Skills 失败: ${(e as Error).message}`);
@@ -80,7 +108,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   useEffect(() => {
     void loadSkills();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshSignal]);
+  }, [refreshSignal, user?.id]);
 
   const loadSkillBundle = async (skill: KBDocument, targetRel = 'SKILL.md') => {
     try {
@@ -91,6 +119,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
       const picked = fileList.some((f) => f.rel_path === targetRel) ? targetRel : 'SKILL.md';
       setActiveRelPath(picked);
       const fRes = await api.getSkillFile(skill.slug, picked, skill.scope);
+      setActiveFileMeta(fRes.file);
       const txt = fRes.file.content || '';
       setContent(txt);
       setSavedContent(txt);
@@ -112,6 +141,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     try {
       setActiveRelPath(rel);
       const res = await api.getSkillFile(selectedSkill.slug, rel, selectedSkill.scope);
+      setActiveFileMeta(res.file);
       const txt = res.file.content || '';
       setContent(txt);
       setSavedContent(txt);
@@ -122,7 +152,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
   };
 
   const handleSave = async () => {
-    if (!selectedSkill || saving) return;
+    if (!selectedSkill || !canEdit || saving || activeFileMeta?.is_binary) return;
     setSaving(true);
     try {
       const res = await api.upsertSkillFile(selectedSkill.slug, {
@@ -145,6 +175,58 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     }
   };
 
+  const handleToggleVisibility = async () => {
+    if (!selectedSkill || !canToggleVisibility) return;
+    const nextVis = selectedSkill.visibility === 'public' ? 'private' : 'public';
+    try {
+      await api.setVisibility(selectedSkill.path, nextVis);
+      notify(`已将 ${selectedSkill.slug} 设为 ${nextVis === 'public' ? '公开' : '私有'}`);
+      await loadSkills();
+      await loadSkillBundle(selectedSkill, activeRelPath);
+    } catch (err) {
+      notify(`切换可见性失败: ${(err as Error).message}`);
+    }
+  };
+
+  const handleUploadImageForMarkdown = async (file: File): Promise<string | null> => {
+    if (!canEdit) return null;
+    try {
+      const res = await api.uploadAsset(file);
+      notify(`图片已上传到 MinIO: ${res.key}`);
+      return res.url;
+    } catch (e) {
+      notify(`图片上传失败: ${(e as Error).message}`);
+      return null;
+    }
+  };
+
+  const handleUploadBinarySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSkill || !uploadPickedFile || uploading) return;
+    setUploading(true);
+    try {
+      const dir = uploadTargetDir.trim().replace(/^\/+|\/+$/g, '');
+      const fname = uploadCustomName.trim() || uploadPickedFile.name;
+      const rel = dir ? `${dir}/${fname}` : fname;
+      const res = await api.uploadSkillFile(
+        selectedSkill.slug,
+        selectedSkill.scope,
+        rel,
+        uploadPickedFile,
+        uploadExec,
+      );
+      setUploadModalOpen(false);
+      setUploadPickedFile(null);
+      setUploadCustomName('');
+      notify(`已上传 ${rel} (${res.file.storage_mode}, ${res.file.size_bytes} bytes)`);
+      await loadSkillBundle(selectedSkill, rel);
+    } catch (err) {
+      notify(`上传失败: ${(err as Error).message}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleCreateSkill = async (e: React.FormEvent) => {
     e.preventDefault();
     const slug = newSkillSlug.trim().toLowerCase();
@@ -152,10 +234,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
     const desc =
       newSkillDesc.trim() ||
       `Use this skill when working with ${slug} workflows and operational procedures.`;
-    const template = `---\nname: ${slug}\ndescription: ${desc}\ndelivery: ${newSkillDelivery}\ntags:\n  - custom\n---\n\n# ${slug}\n\nDescribe step-by-step instructions for agents here.\n`;
+    const template = `---\nname: ${slug}\ndescription: ${desc}\ndelivery: ${newSkillDelivery}\nvisibility: ${newSkillVisibility}\ntags:\n  - custom\n---\n\n# ${slug}\n\nDescribe step-by-step instructions for agents here.\n`;
     const targetPath = `skills/personal/${slug}/SKILL.md`;
     try {
-      await api.upsertDocument(targetPath, template, `feat(skill): create ${slug}`);
+      await api.upsertDocument(targetPath, template, `feat(skill): create ${slug}`, newSkillVisibility);
       setNewSkillOpen(false);
       setNewSkillSlug('');
       setNewSkillDesc('');
@@ -238,7 +320,8 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
 
   const personalSkills = skills.filter((s) => s.scope === 'personal');
   const externalSkills = skills.filter((s) => s.scope === 'external');
-  const dirty = content !== savedContent;
+  const dirty = !activeFileMeta?.is_binary && content !== savedContent;
+  const isMarkdownFile = activeRelPath.toLowerCase().endsWith('.md');
 
   return (
     <div style={{ display: 'contents' }}>
@@ -247,9 +330,11 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
           <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Wrench size={14} /> Skills ({skills.length})
           </span>
-          <button type="button" className="btn btn-icon" onClick={() => setNewSkillOpen(true)} title="新建 Skill">
-            <Plus size={14} />
-          </button>
+          {canEdit && (
+            <button type="button" className="btn btn-icon" onClick={() => setNewSkillOpen(true)} title="新建 Skill">
+              <Plus size={14} />
+            </button>
+          )}
         </div>
 
         <div className="scroller" style={{ flex: 1, overflow: 'auto', padding: '10px 8px' }}>
@@ -263,7 +348,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
               className={`tree-item ${selectedSkill?.path === s.path ? 'selected' : ''}`}
               onClick={() => onSelectPath(s.path)}
             >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.slug}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {s.visibility === 'public' ? <Globe size={12} /> : <Lock size={12} />}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.slug}</span>
+              </span>
               <span style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
                 <span className={`badge ${s.delivery === 'mcp-only' ? 'warn' : 'ok'}`}>
                   {s.delivery === 'mcp-only' ? 'mcp' : 'local'}
@@ -278,7 +366,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
           </div>
           {externalSkills.length === 0 && (
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', padding: '4px 8px' }}>
-              暂无外部 Skill，可前往 External Hub 导入
+              暂无公开外部 Skill
             </div>
           )}
           {externalSkills.map((s) => (
@@ -288,7 +376,10 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
               className={`tree-item ${selectedSkill?.path === s.path ? 'selected' : ''}`}
               onClick={() => onSelectPath(s.path)}
             >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.slug}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {s.visibility === 'public' ? <Globe size={12} /> : <Lock size={12} />}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.slug}</span>
+              </span>
               <span className="badge accent">ext</span>
             </button>
           ))}
@@ -297,15 +388,21 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
 
       <section className="main-pane">
         {!selectedSkill ? (
-          <div style={{ padding: '40px', color: 'var(--text-muted)' }}>请选择或新建一个 Skill</div>
+          <div style={{ padding: '40px', color: 'var(--text-muted)' }}>
+            {user ? '请选择或新建一个 Skill' : '当前暂无公开 Skill，请登录后查看私有 Skill'}
+          </div>
         ) : (
           <>
             <div className="pane-toolbar">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <strong style={{ fontSize: '14px' }}>{selectedSkill.slug}</strong>
-                <span className="badge">{selectedSkill.scope}</span>
+                <code style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>/ {activeRelPath}</code>
+                <span className={`badge ${selectedSkill.visibility === 'public' ? 'ok' : ''}`}>
+                  {selectedSkill.visibility === 'public' ? <Globe size={11} /> : <Lock size={11} />}
+                  {selectedSkill.visibility === 'public' ? '公开' : '私有'}
+                </span>
                 <span className={`badge ${selectedSkill.delivery === 'mcp-only' ? 'warn' : 'ok'}`}>
-                  delivery: {selectedSkill.delivery}
+                  {selectedSkill.delivery}
                 </span>
                 {selectedSkill.version_tag && (
                   <span className="badge accent">
@@ -316,7 +413,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                {activeRelPath !== 'SKILL.md' && (
+                {canEdit && activeRelPath !== 'SKILL.md' && !activeFileMeta?.is_binary && (
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', marginRight: '4px' }}>
                     <input
                       type="checkbox"
@@ -326,81 +423,206 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                     可执行 (+x)
                   </label>
                 )}
-                <button type="button" className="btn" onClick={() => setShowPreview((v) => !v)}>
-                  <Eye size={14} /> {showPreview ? '隐藏预览' : '分栏预览'}
-                </button>
-                <button type="button" className="btn" onClick={() => setTagDialogOpen(true)}>
-                  <Tag size={14} /> 发布 Tag
-                </button>
+                {canEdit && isMarkdownFile && (
+                  <>
+                    <input
+                      ref={mdImgInputRef}
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          const url = await handleUploadImageForMarkdown(f);
+                          if (url) setContent((prev) => `${prev}\n![${f.name}](${url})\n`);
+                        }
+                        e.target.value = '';
+                      }}
+                    />
+                    <button type="button" className="btn" onClick={() => mdImgInputRef.current?.click()}>
+                      <ImagePlus size={14} /> 插入图片
+                    </button>
+                  </>
+                )}
+                {canToggleVisibility && (
+                  <button type="button" className="btn" onClick={() => void handleToggleVisibility()}>
+                    {selectedSkill.visibility === 'public' ? <Lock size={14} /> : <Globe size={14} />}
+                    {selectedSkill.visibility === 'public' ? '设为私有' : '设为公开'}
+                  </button>
+                )}
+                {!activeFileMeta?.is_binary && (
+                  <button type="button" className="btn" onClick={() => setShowPreview((v) => !v)}>
+                    <Eye size={14} /> {showPreview ? '隐藏预览' : '分栏预览'}
+                  </button>
+                )}
+                {canEdit && (
+                  <button type="button" className="btn" onClick={() => setTagDialogOpen(true)}>
+                    <Tag size={14} /> 发布 Tag
+                  </button>
+                )}
                 <button type="button" className="btn" onClick={onToggleGitDrawer}>
                   <GitBranch size={14} /> Git 历史
                 </button>
-                <button type="button" className="btn btn-danger" onClick={() => setDeleteSkillOpen(true)}>
-                  <Trash2 size={14} /> 删除
-                </button>
-                <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void handleSave()}>
-                  <Save size={14} /> {saving ? '保存中...' : '保存并提交'}
-                </button>
+                {canEdit && (
+                  <>
+                    <button type="button" className="btn btn-danger" onClick={() => setDeleteSkillOpen(true)}>
+                      <Trash2 size={14} /> 删除
+                    </button>
+                    {!activeFileMeta?.is_binary && (
+                      <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void handleSave()}>
+                        <Save size={14} /> {saving ? '保存中...' : '保存并提交'}
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Bundle File Tabs */}
-            <div
-              className="scroller"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '6px 12px',
-                background: 'var(--bg-elevated)',
-                borderBottom: '1px solid var(--border-subtle)',
-                overflowX: 'auto',
-              }}
-            >
-              {files.map((f) => (
-                <button
-                  key={f.rel_path}
-                  type="button"
-                  className={`btn ${activeRelPath === f.rel_path ? 'btn-primary' : ''}`}
-                  style={{ padding: '4px 9px', fontSize: '12px' }}
-                  onClick={() => void switchBundleFile(f.rel_path)}
-                >
-                  <FileCode2 size={12} /> {f.rel_path}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="btn"
-                style={{ padding: '4px 8px', fontSize: '12px' }}
-                onClick={() => setNewFileOpen(true)}
+            {/* Skill Bundle Explorer + Editor/Inspector */}
+            <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '230px 1fr', minHeight: 0, overflow: 'hidden' }}>
+              <div
+                style={{
+                  borderRight: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  minHeight: 0,
+                }}
               >
-                <FilePlus2 size={12} /> 新增文件
-              </button>
-              {activeRelPath !== 'SKILL.md' && (
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  style={{ padding: '4px 8px', fontSize: '12px', marginLeft: 'auto' }}
-                  onClick={() => void handleDeleteCurrentFile()}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '4px',
+                    padding: '7px 8px',
+                    borderBottom: '1px solid var(--border-subtle)',
+                    background: 'var(--bg-elevated)',
+                  }}
                 >
-                  <Trash2 size={12} /> 删除此文件
-                </button>
-              )}
-            </div>
+                  <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    目录文件 ({files.length})
+                  </span>
+                  {canEdit && (
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ padding: '2px 6px', fontSize: '11px' }}
+                        onClick={() => setNewFileOpen(true)}
+                        title="新建文本或脚本文件"
+                      >
+                        <FilePlus2 size={12} /> 文本
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        style={{ padding: '2px 6px', fontSize: '11px' }}
+                        onClick={() => {
+                          setUploadTargetDir('bin');
+                          setUploadCustomName('');
+                          setUploadPickedFile(null);
+                          setUploadExec(true);
+                          setUploadModalOpen(true);
+                        }}
+                        title="上传二进制或资源文件"
+                      >
+                        <Upload size={12} /> 上传
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-            <div className={`split-workbench ${showPreview ? 'split' : ''}`}>
-              <div className="editor-column">
-                <CodeEditor
-                  value={content}
-                  onChange={setContent}
-                  onSave={() => void handleSave()}
-                  filename={activeRelPath}
-                  isDark={isDark}
-                />
+                <SkillFileTree files={files} activeRelPath={activeRelPath} onSelect={(rel) => void switchBundleFile(rel)} />
+
+                {canEdit && activeRelPath !== 'SKILL.md' && (
+                  <div style={{ padding: '6px 8px', borderTop: '1px solid var(--border-subtle)' }}>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      style={{ width: '100%', justifyContent: 'center', fontSize: '12px', padding: '4px 8px' }}
+                      onClick={() => void handleDeleteCurrentFile()}
+                    >
+                      <Trash2 size={12} /> 删除 {activeRelPath}
+                    </button>
+                  </div>
+                )}
               </div>
-              {showPreview && (
-                <div className="preview-column scroller">
-                  <MarkdownPreview content={content} isDark={isDark} />
+
+              {activeFileMeta?.is_binary ? (
+                <div className="page-container scroller">
+                  <div className="card" style={{ maxWidth: '640px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '15px' }}>
+                        <Package size={18} /> 二进制 / 资源文件: {activeFileMeta.rel_path}
+                      </span>
+                      <span className="badge accent">
+                        存储: {activeFileMeta.storage_mode === 'minio' ? 'MinIO 对象存储' : 'Git 仓库'}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '13px' }}>
+                      <div>MIME 类型: <code>{activeFileMeta.content_type}</code></div>
+                      <div>文件大小: <strong>{activeFileMeta.size_bytes.toLocaleString()} bytes</strong></div>
+                      <div>可执行权限: {activeFileMeta.executable ? <span className="badge ok">0755 (+x)</span> : <span className="badge">0644</span>}</div>
+                      <div>SHA-256: <code style={{ fontSize: '11.5px' }}>{activeFileMeta.sha256.slice(0, 16)}...</code></div>
+                    </div>
+
+                    {activeFileMeta.content_type?.startsWith('image/') && (
+                      <div style={{ padding: '10px', borderRadius: '8px', background: 'var(--bg-app)', border: '1px solid var(--border-subtle)' }}>
+                        <img
+                          src={api.skillDownloadUrl(selectedSkill.slug, activeFileMeta.rel_path, selectedSkill.scope, true)}
+                          alt={activeFileMeta.rel_path}
+                          style={{ maxWidth: '100%', maxHeight: '320px', borderRadius: '6px' }}
+                        />
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <a
+                        className="btn btn-primary"
+                        href={api.skillDownloadUrl(selectedSkill.slug, activeFileMeta.rel_path, selectedSkill.scope)}
+                      >
+                        <Download size={14} /> 下载文件
+                      </a>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            const parts = activeFileMeta.rel_path.split('/');
+                            const fname = parts.pop() || '';
+                            setUploadTargetDir(parts.join('/'));
+                            setUploadCustomName(fname);
+                            setUploadExec(activeFileMeta.executable);
+                            setUploadPickedFile(null);
+                            setUploadModalOpen(true);
+                          }}
+                        >
+                          <Upload size={14} /> 替换上传
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className={`split-workbench ${showPreview ? 'split' : ''}`}>
+                  <div className="editor-column">
+                    <CodeEditor
+                      value={content}
+                      onChange={setContent}
+                      onSave={() => void handleSave()}
+                      onUploadFile={canEdit && isMarkdownFile ? handleUploadImageForMarkdown : undefined}
+                      filename={activeRelPath}
+                      readOnly={!canEdit}
+                      isDark={isDark}
+                    />
+                  </div>
+                  {showPreview && (
+                    <div className="preview-column scroller">
+                      <MarkdownPreview content={content} isDark={isDark} />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -409,7 +631,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
             <div
               className="scroller"
               style={{
-                height: '115px',
+                height: '105px',
                 overflow: 'auto',
                 padding: '8px 14px',
                 background: 'var(--bg-surface)',
@@ -458,18 +680,33 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
               onChange={(e) => setNewSkillSlug(e.target.value)}
             />
           </div>
-          <div>
-            <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
-              分发模式 (delivery)
-            </label>
-            <select
-              className="select"
-              value={newSkillDelivery}
-              onChange={(e) => setNewSkillDelivery(e.target.value as 'local' | 'mcp-only')}
-            >
-              <option value="local">local（kb-sync 同步至本地 + MCP 可查）</option>
-              <option value="mcp-only">mcp-only（仅通过 MCP 按需加载，不占本地窗口）</option>
-            </select>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+                分发模式 (delivery)
+              </label>
+              <select
+                className="select"
+                value={newSkillDelivery}
+                onChange={(e) => setNewSkillDelivery(e.target.value as 'local' | 'mcp-only')}
+              >
+                <option value="local">local（kb-sync 同步 + MCP）</option>
+                <option value="mcp-only">mcp-only（仅 MCP 按需读取）</option>
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+                可见性 (visibility)
+              </label>
+              <select
+                className="select"
+                value={newSkillVisibility}
+                onChange={(e) => setNewSkillVisibility(e.target.value as 'private' | 'public')}
+              >
+                <option value="private">private（团队私有，需凭证）</option>
+                <option value="public">public（公开，免凭证查看/拉取）</option>
+              </select>
+            </div>
           </div>
           <div>
             <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
@@ -494,7 +731,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
         </form>
       </ModalDialog>
 
-      <ModalDialog open={newFileOpen} onClose={() => setNewFileOpen(false)} title="新增 Skill 附属文件">
+      <ModalDialog open={newFileOpen} onClose={() => setNewFileOpen(false)} title="新增 Skill 文本/脚本文件">
         <form onSubmit={(e) => void handleCreateFile(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
             <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
@@ -513,6 +750,61 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
             </button>
             <button type="submit" className="btn btn-primary">
               创建文件
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      <ModalDialog open={uploadModalOpen} onClose={() => setUploadModalOpen(false)} title="上传 Skill 二进制 / 资源文件">
+        <form onSubmit={(e) => void handleUploadBinarySubmit(e)} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+            支持上传可执行程序、工具包或图片附件（最大 50MB；≤2MB 直接存 Git，&gt;2MB 自动存 MinIO 并在 <code>kb-sync</code> 时透明还原）。
+          </div>
+          <div>
+            <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+              选择本地文件
+            </label>
+            <input
+              required
+              type="file"
+              className="input"
+              onChange={(e) => setUploadPickedFile(e.target.files?.[0] || null)}
+            />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div>
+              <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+                目标子目录（如 bin、scripts、assets）
+              </label>
+              <input
+                className="input"
+                placeholder="bin"
+                value={uploadTargetDir}
+                onChange={(e) => setUploadTargetDir(e.target.value)}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>
+                保存文件名（留空用原文件名）
+              </label>
+              <input
+                className="input"
+                placeholder={uploadPickedFile?.name || 'my-tool'}
+                value={uploadCustomName}
+                onChange={(e) => setUploadCustomName(e.target.value)}
+              />
+            </div>
+          </div>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}>
+            <input type="checkbox" checked={uploadExec} onChange={(e) => setUploadExec(e.target.checked)} />
+            赋予可执行权限 (<code>chmod +x</code> / 0755)
+          </label>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <button type="button" className="btn" onClick={() => setUploadModalOpen(false)}>
+              取消
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={uploading || !uploadPickedFile}>
+              <Upload size={14} /> {uploading ? '上传中...' : '上传并提交'}
             </button>
           </div>
         </form>
@@ -556,7 +848,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
 
       <ModalDialog open={deleteSkillOpen} onClose={() => setDeleteSkillOpen(false)} title="确认删除 Skill">
         <p style={{ marginTop: 0 }}>
-          确定要删除 Skill <code>{selectedSkill?.slug}</code>（包含其所有脚本和参考文档）吗？该操作会写入 Git 删除提交。
+          确定要删除 Skill <code>{selectedSkill?.slug}</code>（包含其所有脚本、二进制和参考文档）吗？该操作会写入 Git 删除提交。
         </p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
           <button type="button" className="btn" onClick={() => setDeleteSkillOpen(false)}>

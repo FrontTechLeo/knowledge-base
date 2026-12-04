@@ -1,16 +1,19 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/redis/go-redis/v9"
 	"trpc.group/trpc-go/trpc-go/errs"
@@ -26,12 +29,12 @@ import (
 
 // KBService implements kbv1.KnowledgeBaseServiceService.
 type KBService struct {
-	cfg     *config.Config
-	repo    *gitrepo.Repo
-	store   *store.Store
-	assets  *storage.AssetStore
-	rdb     *redis.Client
-	pushMu  sync.RWMutex
+	cfg            *config.Config
+	repo           *gitrepo.Repo
+	store          *store.Store
+	assets         *storage.AssetStore
+	rdb            *redis.Client
+	pushMu         sync.RWMutex
 	lastPushStatus string
 	lastPushTime   string
 }
@@ -76,15 +79,11 @@ func (s *KBService) Health(ctx context.Context, _ *kbv1.HealthRequest) (*kbv1.He
 
 func (s *KBService) collectComponents(ctx context.Context) []*kbv1.ComponentHealth {
 	var comps []*kbv1.ComponentHealth
-
-	// MySQL
 	if err := s.store.Ping(ctx); err != nil {
 		comps = append(comps, &kbv1.ComponentHealth{Name: "mysql", Ok: false, Message: err.Error()})
 	} else {
 		comps = append(comps, &kbv1.ComponentHealth{Name: "mysql", Ok: true, Message: "connected"})
 	}
-
-	// Redis
 	if s.rdb == nil {
 		comps = append(comps, &kbv1.ComponentHealth{Name: "redis", Ok: false, Message: "not configured"})
 	} else if err := s.rdb.Ping(ctx).Err(); err != nil {
@@ -92,8 +91,6 @@ func (s *KBService) collectComponents(ctx context.Context) []*kbv1.ComponentHeal
 	} else {
 		comps = append(comps, &kbv1.ComponentHealth{Name: "redis", Ok: true, Message: "connected"})
 	}
-
-	// MinIO
 	if s.assets == nil {
 		comps = append(comps, &kbv1.ComponentHealth{Name: "minio", Ok: false, Message: "not configured"})
 	} else if err := s.assets.Ping(ctx); err != nil {
@@ -101,22 +98,16 @@ func (s *KBService) collectComponents(ctx context.Context) []*kbv1.ComponentHeal
 	} else {
 		comps = append(comps, &kbv1.ComponentHealth{Name: "minio", Ok: true, Message: "bucket " + s.cfg.MinIOBucket + " ready"})
 	}
-
-	// Git workspace
 	if sha, err := s.repo.HeadSHA(ctx); err != nil {
 		comps = append(comps, &kbv1.ComponentHealth{Name: "git-ssot", Ok: false, Message: err.Error()})
 	} else {
-		short := sha
-		if len(short) > 8 {
-			short = short[:8]
-		}
-		comps = append(comps, &kbv1.ComponentHealth{Name: "git-ssot", Ok: true, Message: "HEAD " + short})
+		comps = append(comps, &kbv1.ComponentHealth{Name: "git-ssot", Ok: true, Message: "HEAD " + shortSHA(sha)})
 	}
 	return comps
 }
 
 func (s *KBService) GetTree(ctx context.Context, req *kbv1.GetTreeRequest) (*kbv1.GetTreeResponse, error) {
-	nodes, totalSkills, totalDocs, err := s.store.GetTree(ctx, req.Path, int(req.Depth))
+	nodes, totalSkills, totalDocs, err := s.store.GetTree(ctx, req.Path, int(req.Depth), req.PublicOnly)
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
@@ -128,7 +119,7 @@ func (s *KBService) GetTree(ctx context.Context, req *kbv1.GetTreeRequest) (*kbv
 }
 
 func (s *KBService) ListDocuments(ctx context.Context, req *kbv1.ListDocumentsRequest) (*kbv1.ListDocumentsResponse, error) {
-	docs, err := s.store.ListDocuments(ctx, req.Kind, req.Scope, req.Tag, req.Prefix)
+	docs, err := s.store.ListDocuments(ctx, req.Kind, req.Scope, req.Tag, req.Prefix, req.PublicOnly)
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
@@ -148,7 +139,10 @@ func (s *KBService) GetDocument(ctx context.Context, req *kbv1.GetDocumentReques
 		}
 		path = norm
 	}
-	doc, err := s.store.GetDocument(ctx, path, req.Slug)
+	doc, err := s.store.GetDocument(ctx, path, req.Slug, req.PublicOnly)
+	if errors.Is(err, store.ErrForbidden) {
+		return nil, errs.New(403, store.ErrForbidden.Error())
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, errs.New(404, "document not found")
 	}
@@ -174,28 +168,78 @@ func (s *KBService) UpsertDocument(ctx context.Context, req *kbv1.UpsertDocument
 		return nil, errs.New(400, "UpsertDocument for skills expects SKILL.md; use UpsertSkillFile for other bundle files")
 	}
 
-	sha, err := s.repo.WriteFile(ctx, norm, []byte(req.ContentMd), false, req.CommitMessage)
+	contentMD := req.ContentMd
+	if req.Visibility == "public" || req.Visibility == "private" {
+		contentMD = linter.SetFrontmatterField(contentMD, "visibility", req.Visibility)
+	}
+
+	sha, err := s.repo.WriteFile(ctx, norm, []byte(contentMD), false, req.CommitMessage)
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
 
-	doc, err := s.indexDocument(ctx, norm, kind, scope, slug, req.ContentMd, sha)
+	doc, err := s.indexDocument(ctx, norm, kind, scope, slug, contentMD, sha, req.OwnerId, req.OwnerName)
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
 	if kind == "skill" {
-		sum := sha256.Sum256([]byte(req.ContentMd))
+		sum := sha256.Sum256([]byte(contentMD))
 		_ = s.store.UpsertSkillFile(ctx, store.SkillFileRow{
-			SkillSlug: slug,
-			Scope:     scope,
-			RelPath:   "SKILL.md",
-			FileType:  "markdown",
-			SizeBytes: int64(len(req.ContentMd)),
-			SHA256:    hex.EncodeToString(sum[:]),
+			SkillSlug:   slug,
+			Scope:       scope,
+			RelPath:     "SKILL.md",
+			FileType:    "markdown",
+			SizeBytes:   int64(len(contentMD)),
+			SHA256:      hex.EncodeToString(sum[:]),
+			ContentType: "text/markdown",
+			StorageMode: "git",
 		})
 	}
 	s.store.AddAuditLog(ctx, req.Actor, "upsert_document", norm, sha, "ok", req.CommitMessage)
 	return &kbv1.UpsertDocumentResponse{
+		Document:  toProtoDoc(doc),
+		CommitSha: sha,
+	}, nil
+}
+
+func (s *KBService) SetDocumentVisibility(ctx context.Context, req *kbv1.SetDocumentVisibilityRequest) (*kbv1.SetDocumentVisibilityResponse, error) {
+	norm, err := gitrepo.SanitizeRelPath(req.Path)
+	if err != nil {
+		return nil, errs.New(400, err.Error())
+	}
+	vis := strings.ToLower(strings.TrimSpace(req.Visibility))
+	if vis != "public" && vis != "private" {
+		return nil, errs.New(400, "visibility must be 'public' or 'private'")
+	}
+
+	existing, err := s.store.GetDocument(ctx, norm, "", false)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, errs.New(404, "document not found")
+	}
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	if req.ActorRole != "admin" && existing.OwnerID != 0 && req.ActorUserId != existing.OwnerID {
+		return nil, errs.New(403, "only the creator or admin can change visibility")
+	}
+
+	kind, scope, slug, ok := gitrepo.ClassifyPath(norm)
+	if !ok {
+		return nil, errs.New(400, "unsupported document path")
+	}
+
+	updatedMD := linter.SetFrontmatterField(existing.ContentMD, "visibility", vis)
+	msg := fmt.Sprintf("chore(visibility): set %s to %s", norm, vis)
+	sha, err := s.repo.WriteFile(ctx, norm, []byte(updatedMD), false, msg)
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	doc, err := s.indexDocument(ctx, norm, kind, scope, slug, updatedMD, sha, existing.OwnerID, existing.OwnerName)
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	s.store.AddAuditLog(ctx, req.Actor, "set_visibility", norm, sha, "ok", vis)
+	return &kbv1.SetDocumentVisibilityResponse{
 		Document:  toProtoDoc(doc),
 		CommitSha: sha,
 	}, nil
@@ -228,14 +272,16 @@ func (s *KBService) DeleteDocument(ctx context.Context, req *kbv1.DeleteDocument
 }
 
 func (s *KBService) ListSkillFiles(ctx context.Context, req *kbv1.ListSkillFilesRequest) (*kbv1.ListSkillFilesResponse, error) {
+	doc, err := s.store.GetDocument(ctx, "", req.Slug, req.PublicOnly)
+	if errors.Is(err, store.ErrForbidden) {
+		return nil, errs.New(403, store.ErrForbidden.Error())
+	}
 	scope := req.Scope
+	if scope == "" && err == nil {
+		scope = doc.Scope
+	}
 	if scope == "" {
-		doc, err := s.store.GetDocument(ctx, "", req.Slug)
-		if err == nil {
-			scope = doc.Scope
-		} else {
-			scope = "personal"
-		}
+		scope = "personal"
 	}
 	files, err := s.store.ListSkillFiles(ctx, scope, req.Slug)
 	if err != nil {
@@ -244,31 +290,38 @@ func (s *KBService) ListSkillFiles(ctx context.Context, req *kbv1.ListSkillFiles
 	out := make([]*kbv1.SkillFile, 0, len(files))
 	for _, f := range files {
 		out = append(out, &kbv1.SkillFile{
-			SkillSlug:  f.SkillSlug,
-			Scope:      f.Scope,
-			RelPath:    f.RelPath,
-			FileType:   f.FileType,
-			SizeBytes:  f.SizeBytes,
-			Sha256:     f.SHA256,
-			Executable: f.Executable,
-			UpdatedAt:  f.UpdatedAt.Format(time.RFC3339),
+			SkillSlug:   f.SkillSlug,
+			Scope:       f.Scope,
+			RelPath:     f.RelPath,
+			FileType:    f.FileType,
+			SizeBytes:   f.SizeBytes,
+			Sha256:      f.SHA256,
+			Executable:  f.Executable,
+			IsBinary:    f.IsBinary,
+			ContentType: f.ContentType,
+			StorageMode: f.StorageMode,
+			StorageKey:  f.StorageKey,
+			UpdatedAt:   f.UpdatedAt.Format(time.RFC3339),
 		})
 	}
 	resp := &kbv1.ListSkillFilesResponse{Files: out}
-	if doc, err := s.store.GetDocument(ctx, fmt.Sprintf("skills/%s/%s/SKILL.md", scope, req.Slug), req.Slug); err == nil {
+	if doc.Path != "" {
 		resp.SkillDoc = toProtoDoc(doc)
 	}
 	return resp, nil
 }
 
 func (s *KBService) GetSkillFile(ctx context.Context, req *kbv1.GetSkillFileRequest) (*kbv1.GetSkillFileResponse, error) {
+	doc, err := s.store.GetDocument(ctx, "", req.Slug, req.PublicOnly)
+	if errors.Is(err, store.ErrForbidden) {
+		return nil, errs.New(403, store.ErrForbidden.Error())
+	}
 	scope := req.Scope
+	if scope == "" && err == nil {
+		scope = doc.Scope
+	}
 	if scope == "" {
-		if doc, err := s.store.GetDocument(ctx, "", req.Slug); err == nil {
-			scope = doc.Scope
-		} else {
-			scope = "personal"
-		}
+		scope = "personal"
 	}
 	rel, err := gitrepo.SanitizeRelPath(req.RelPath)
 	if err != nil {
@@ -282,17 +335,64 @@ func (s *KBService) GetSkillFile(ctx context.Context, req *kbv1.GetSkillFileRequ
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
+
+	raw := entry.Content
+	isBin := isBinaryPayload(rel, raw)
+	ct := detectContentType(rel, raw)
+	storageMode := "git"
+	storageKey := ""
+	execFlag := entry.Executable
+
+	if ptr, ok := gitrepo.ParseBinaryPointer(raw); ok {
+		storageMode = "minio"
+		storageKey = ptr.StorageKey
+		isBin = true
+		execFlag = ptr.Executable
+		if ptr.ContentType != "" {
+			ct = ptr.ContentType
+		}
+		if s.assets == nil {
+			return nil, errs.New(503, "MinIO storage unavailable for binary skill asset")
+		}
+		data, assetCT, errGet := s.assets.Get(ctx, ptr.StorageKey)
+		if errGet != nil {
+			return nil, errs.New(502, "failed to load binary from MinIO: "+errGet.Error())
+		}
+		raw = data
+		if assetCT != "" && ct == "application/octet-stream" {
+			ct = assetCT
+		}
+	} else if row, errRow := s.store.GetSkillFileRow(ctx, scope, req.Slug, rel); errRow == nil {
+		if row.IsBinary {
+			isBin = true
+		}
+		if row.ContentType != "" {
+			ct = row.ContentType
+		}
+	}
+
+	textContent := ""
+	if !isBin {
+		textContent = string(raw)
+	}
+	sum := sha256.Sum256(raw)
+
 	return &kbv1.GetSkillFileResponse{
 		File: &kbv1.SkillFile{
-			SkillSlug:  req.Slug,
-			Scope:      scope,
-			RelPath:    rel,
-			FileType:   detectFileType(rel),
-			SizeBytes:  entry.SizeBytes,
-			Sha256:     entry.SHA256,
-			Executable: entry.Executable,
-			Content:    string(entry.Content),
-			UpdatedAt:  entry.ModTime.Format(time.RFC3339),
+			SkillSlug:   req.Slug,
+			Scope:       scope,
+			RelPath:     rel,
+			FileType:    detectFileType(rel, isBin),
+			SizeBytes:   int64(len(raw)),
+			Sha256:      hex.EncodeToString(sum[:]),
+			Executable:  execFlag,
+			Content:     textContent,
+			RawContent:  raw,
+			IsBinary:    isBin,
+			ContentType: ct,
+			StorageMode: storageMode,
+			StorageKey:  storageKey,
+			UpdatedAt:   entry.ModTime.Format(time.RFC3339),
 		},
 	}, nil
 }
@@ -309,48 +409,101 @@ func (s *KBService) UpsertSkillFile(ctx context.Context, req *kbv1.UpsertSkillFi
 	if err != nil {
 		return nil, errs.New(400, err.Error())
 	}
-	fullRel := fmt.Sprintf("skills/%s/%s/%s", scope, req.Slug, rel)
-	execFlag := req.Executable || strings.HasSuffix(rel, ".sh")
-	sha, err := s.repo.WriteFile(ctx, fullRel, []byte(req.Content), execFlag, req.CommitMessage)
-	if err != nil {
-		return nil, errs.New(500, err.Error())
+
+	payload := req.RawContent
+	if len(payload) == 0 && req.Content != "" {
+		payload = []byte(req.Content)
 	}
-	sum := sha256.Sum256([]byte(req.Content))
+	isBin := req.IsBinary || isBinaryPayload(rel, payload)
+	ct := strings.TrimSpace(req.ContentType)
+	if ct == "" {
+		ct = detectContentType(rel, payload)
+	}
+	execFlag := req.Executable || strings.HasSuffix(rel, ".sh") || strings.Contains(ct, "executable")
+
+	sum := sha256.Sum256(payload)
+	shaHex := hex.EncodeToString(sum[:])
+
+	fullRel := fmt.Sprintf("skills/%s/%s/%s", scope, req.Slug, rel)
+	storageMode := "git"
+	storageKey := ""
+	var commitSHA string
+
+	if len(payload) > s.cfg.MaxGitBinaryBytes {
+		if s.assets == nil {
+			return nil, errs.New(503, "MinIO storage is required for files larger than 2MB")
+		}
+		storageMode = "minio"
+		isBin = true
+		key, errUp := s.assets.Upload(ctx, filepath.Base(rel), ct, payload)
+		if errUp != nil {
+			return nil, errs.New(500, "upload skill binary to MinIO failed: "+errUp.Error())
+		}
+		storageKey = key
+		ptrBytes := gitrepo.MarshalBinaryPointer(gitrepo.BinaryPointer{
+			StorageKey:  key,
+			SHA256:      shaHex,
+			SizeBytes:   int64(len(payload)),
+			ContentType: ct,
+			Executable:  execFlag,
+		})
+		commitSHA, err = s.repo.WriteFile(ctx, fullRel, ptrBytes, execFlag, req.CommitMessage)
+		if err != nil {
+			return nil, errs.New(500, err.Error())
+		}
+	} else {
+		commitSHA, err = s.repo.WriteFile(ctx, fullRel, payload, execFlag, req.CommitMessage)
+		if err != nil {
+			return nil, errs.New(500, err.Error())
+		}
+	}
+
 	_ = s.store.UpsertSkillFile(ctx, store.SkillFileRow{
-		SkillSlug:  req.Slug,
-		Scope:      scope,
-		RelPath:    rel,
-		FileType:   detectFileType(rel),
-		SizeBytes:  int64(len(req.Content)),
-		SHA256:     hex.EncodeToString(sum[:]),
-		Executable: execFlag,
+		SkillSlug:   req.Slug,
+		Scope:       scope,
+		RelPath:     rel,
+		FileType:    detectFileType(rel, isBin),
+		SizeBytes:   int64(len(payload)),
+		SHA256:      shaHex,
+		Executable:  execFlag,
+		IsBinary:    isBin,
+		ContentType: ct,
+		StorageMode: storageMode,
+		StorageKey:  storageKey,
 	})
 
-	// Re-lint SKILL.md whenever any file in the skill changes (relative links may resolve now).
 	var warnings []linter.Warning
 	skillMDPath := fmt.Sprintf("skills/%s/%s/SKILL.md", scope, req.Slug)
 	if entry, err := s.repo.ReadFile(skillMDPath); err == nil {
-		doc, errIdx := s.indexDocument(ctx, skillMDPath, "skill", scope, req.Slug, string(entry.Content), sha)
+		doc, errIdx := s.indexDocument(ctx, skillMDPath, "skill", scope, req.Slug, string(entry.Content), commitSHA, req.OwnerId, req.OwnerName)
 		if errIdx == nil {
 			warnings = doc.LintWarnings
 		}
 	}
-	s.store.AddAuditLog(ctx, req.Actor, "upsert_skill_file", fullRel, sha, "ok", req.CommitMessage)
+	s.store.AddAuditLog(ctx, req.Actor, "upsert_skill_file", fullRel, commitSHA, "ok", fmt.Sprintf("%s (%d bytes, %s)", storageMode, len(payload), req.CommitMessage))
 
+	textContent := ""
+	if !isBin {
+		textContent = string(payload)
+	}
 	return &kbv1.UpsertSkillFileResponse{
 		File: &kbv1.SkillFile{
-			SkillSlug:  req.Slug,
-			Scope:      scope,
-			RelPath:    rel,
-			FileType:   detectFileType(rel),
-			SizeBytes:  int64(len(req.Content)),
-			Sha256:     hex.EncodeToString(sum[:]),
-			Executable: execFlag,
-			Content:    req.Content,
-			UpdatedAt:  time.Now().Format(time.RFC3339),
+			SkillSlug:   req.Slug,
+			Scope:       scope,
+			RelPath:     rel,
+			FileType:    detectFileType(rel, isBin),
+			SizeBytes:   int64(len(payload)),
+			Sha256:      shaHex,
+			Executable:  execFlag,
+			Content:     textContent,
+			IsBinary:    isBin,
+			ContentType: ct,
+			StorageMode: storageMode,
+			StorageKey:  storageKey,
+			UpdatedAt:   time.Now().Format(time.RFC3339),
 		},
 		LintWarnings: toProtoWarnings(warnings),
-		CommitSha:    sha,
+		CommitSha:    commitSHA,
 	}, nil
 }
 
@@ -377,7 +530,7 @@ func (s *KBService) DeleteSkillFile(ctx context.Context, req *kbv1.DeleteSkillFi
 	_ = s.store.DeleteSkillFile(ctx, scope, req.Slug, rel)
 	skillMDPath := fmt.Sprintf("skills/%s/%s/SKILL.md", scope, req.Slug)
 	if entry, err := s.repo.ReadFile(skillMDPath); err == nil {
-		_, _ = s.indexDocument(ctx, skillMDPath, "skill", scope, req.Slug, string(entry.Content), sha)
+		_, _ = s.indexDocument(ctx, skillMDPath, "skill", scope, req.Slug, string(entry.Content), sha, 0, "")
 	}
 	s.store.AddAuditLog(ctx, req.Actor, "delete_skill_file", fullRel, sha, "ok", req.CommitMessage)
 	return &kbv1.DeleteSkillFileResponse{Deleted: true, CommitSha: sha}, nil
@@ -410,7 +563,7 @@ func (s *KBService) CreateSkillTag(ctx context.Context, req *kbv1.CreateSkillTag
 }
 
 func (s *KBService) SearchDocuments(ctx context.Context, req *kbv1.SearchDocumentsRequest) (*kbv1.SearchDocumentsResponse, error) {
-	hits, mode, err := s.store.SearchDocuments(ctx, req.Query, req.Kind, req.Scope, req.Tag, req.Domain, int(req.TopK))
+	hits, mode, err := s.store.SearchDocuments(ctx, req.Query, req.Kind, req.Scope, req.Tag, req.Domain, int(req.TopK), req.PublicOnly)
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
@@ -473,7 +626,7 @@ func (s *KBService) RollbackDocument(ctx context.Context, req *kbv1.RollbackDocu
 	kind, scope, slug, ok := gitrepo.ClassifyPath(norm)
 	var doc store.DocumentRow
 	if ok && (kind == "kb" || filepath.Base(norm) == "SKILL.md") {
-		doc, _ = s.indexDocument(ctx, norm, kind, scope, slug, string(content), sha)
+		doc, _ = s.indexDocument(ctx, norm, kind, scope, slug, string(content), sha, 0, "")
 	}
 	s.store.AddAuditLog(ctx, req.Actor, "rollback_document", norm, sha, "ok", "rolled back to "+req.TargetSha)
 	return &kbv1.RollbackDocumentResponse{
@@ -483,11 +636,10 @@ func (s *KBService) RollbackDocument(ctx context.Context, req *kbv1.RollbackDocu
 }
 
 func (s *KBService) GetSkillBundle(ctx context.Context, req *kbv1.GetSkillBundleRequest) (*kbv1.GetSkillBundleResponse, error) {
-	docs, err := s.store.ListDocuments(ctx, "skill", "", "", "")
+	docs, err := s.store.ListDocuments(ctx, "skill", "", "", "", req.PublicOnly)
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
-	// Deduplicate by slug, preferring personal over external if same slug exists.
 	selected := map[string]store.DocumentRow{}
 	for _, d := range docs {
 		if d.Delivery == "mcp-only" {
@@ -516,15 +668,27 @@ func (s *KBService) GetSkillBundle(ctx context.Context, req *kbv1.GetSkillBundle
 		var files []*kbv1.SkillBundleFile
 		for _, e := range entries {
 			rel := strings.TrimPrefix(e.RelPath, prefix+"/")
+			payload := e.Content
+			execFlag := e.Executable
+			shaHex := e.SHA256
+			if ptr, isPtr := gitrepo.ParseBinaryPointer(payload); isPtr {
+				execFlag = ptr.Executable
+				shaHex = ptr.SHA256
+				if req.IncludeContent && s.assets != nil {
+					if binData, _, errGet := s.assets.Get(ctx, ptr.StorageKey); errGet == nil {
+						payload = binData
+					}
+				}
+			}
 			h.Write([]byte(rel))
-			h.Write([]byte(e.SHA256))
+			h.Write([]byte(shaHex))
 			bf := &kbv1.SkillBundleFile{
 				RelPath:    rel,
-				Executable: e.Executable,
-				Sha256:     e.SHA256,
+				Executable: execFlag,
+				Sha256:     shaHex,
 			}
 			if req.IncludeContent {
-				bf.Content = e.Content
+				bf.Content = payload
 			}
 			files = append(files, bf)
 		}
@@ -535,6 +699,7 @@ func (s *KBService) GetSkillBundle(ctx context.Context, req *kbv1.GetSkillBundle
 			VersionTag:  d.VersionTag,
 			BundleHash:  hex.EncodeToString(h.Sum(nil)),
 			Files:       files,
+			Visibility:  d.Visibility,
 		})
 	}
 	return &kbv1.GetSkillBundleResponse{
@@ -624,7 +789,7 @@ func (s *KBService) ImportExternalSkill(ctx context.Context, req *kbv1.ImportExt
 		return nil, errs.New(500, err.Error())
 	}
 
-	doc, err := s.reindexSkillPrefix(ctx, "external", fetched.Slug, commitSHA)
+	doc, err := s.reindexSkillPrefix(ctx, "external", fetched.Slug, commitSHA, req.OwnerId, req.OwnerName)
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
@@ -703,7 +868,7 @@ func (s *KBService) SyncExternalSkill(ctx context.Context, req *kbv1.SyncExterna
 	src.LastError = ""
 	src.LastCheckedAt = &now
 	_ = s.store.UpsertExternalSource(ctx, src)
-	_, _ = s.reindexSkillPrefix(ctx, "external", src.Slug, commitSHA)
+	_, _ = s.reindexSkillPrefix(ctx, "external", src.Slug, commitSHA, 0, "")
 	s.store.AddAuditLog(ctx, req.Actor, "sync_external_skill", prefix, commitSHA, "ok", fetched.PinnedSHA)
 	return &kbv1.SyncExternalSkillResponse{
 		Source:    toProtoExternalSource(src),
@@ -753,7 +918,7 @@ func (s *KBService) ForkExternalSkill(ctx context.Context, req *kbv1.ForkExterna
 	src.SyncMode = "forked"
 	src.Status = "forked"
 	_ = s.store.UpsertExternalSource(ctx, src)
-	doc, err := s.reindexSkillPrefix(ctx, "personal", targetSlug, commitSHA)
+	doc, err := s.reindexSkillPrefix(ctx, "personal", targetSlug, commitSHA, req.OwnerId, req.OwnerName)
 	if err != nil {
 		return nil, errs.New(500, err.Error())
 	}
@@ -762,6 +927,127 @@ func (s *KBService) ForkExternalSkill(ctx context.Context, req *kbv1.ForkExterna
 		Document:  toProtoDoc(doc),
 		CommitSha: commitSHA,
 	}, nil
+}
+
+// --- Auth, Users & API Tokens RPCs ---
+
+func (s *KBService) AuthenticateUser(ctx context.Context, req *kbv1.AuthenticateUserRequest) (*kbv1.AuthenticateUserResponse, error) {
+	u, err := s.store.AuthenticateUser(ctx, req.Username, req.Password)
+	if errors.Is(err, store.ErrInvalidCredentials) {
+		return nil, errs.New(401, err.Error())
+	}
+	if errors.Is(err, store.ErrUserDisabled) {
+		return nil, errs.New(403, err.Error())
+	}
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	return &kbv1.AuthenticateUserResponse{User: toProtoUser(u)}, nil
+}
+
+func (s *KBService) GetUserByID(ctx context.Context, req *kbv1.GetUserByIDRequest) (*kbv1.GetUserByIDResponse, error) {
+	u, err := s.store.GetUserByID(ctx, req.Id)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, errs.New(404, "user not found")
+	}
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	return &kbv1.GetUserByIDResponse{User: toProtoUser(u)}, nil
+}
+
+func (s *KBService) ValidateAPIToken(ctx context.Context, req *kbv1.ValidateAPITokenRequest) (*kbv1.ValidateAPITokenResponse, error) {
+	u, scopes, tokID, err := s.store.ValidateAPIToken(ctx, req.RawToken)
+	if errors.Is(err, store.ErrTokenInvalid) || errors.Is(err, store.ErrUserDisabled) {
+		return nil, errs.New(401, err.Error())
+	}
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	return &kbv1.ValidateAPITokenResponse{
+		User:    toProtoUser(u),
+		Scopes:  scopes,
+		TokenId: tokID,
+	}, nil
+}
+
+func (s *KBService) ListUsers(ctx context.Context, _ *kbv1.ListUsersRequest) (*kbv1.ListUsersResponse, error) {
+	users, err := s.store.ListUsers(ctx)
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	out := make([]*kbv1.UserInfo, 0, len(users))
+	for _, u := range users {
+		out = append(out, toProtoUser(u))
+	}
+	return &kbv1.ListUsersResponse{Users: out}, nil
+}
+
+func (s *KBService) CreateUser(ctx context.Context, req *kbv1.CreateUserRequest) (*kbv1.CreateUserResponse, error) {
+	u, err := s.store.CreateUser(ctx, req.Username, req.DisplayName, req.Password, req.Role)
+	if err != nil {
+		return nil, errs.New(400, err.Error())
+	}
+	s.store.AddAuditLog(ctx, req.Actor, "create_user", u.Username, "", "ok", "role="+u.Role)
+	return &kbv1.CreateUserResponse{User: toProtoUser(u)}, nil
+}
+
+func (s *KBService) UpdateUser(ctx context.Context, req *kbv1.UpdateUserRequest) (*kbv1.UpdateUserResponse, error) {
+	u, err := s.store.UpdateUser(ctx, req.Id, req.DisplayName, req.Role, req.Status, req.NewPassword)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, errs.New(404, "user not found")
+	}
+	if err != nil {
+		return nil, errs.New(400, err.Error())
+	}
+	s.store.AddAuditLog(ctx, req.Actor, "update_user", u.Username, "", "ok", fmt.Sprintf("role=%s status=%s", u.Role, u.Status))
+	return &kbv1.UpdateUserResponse{User: toProtoUser(u)}, nil
+}
+
+func (s *KBService) ChangeOwnPassword(ctx context.Context, req *kbv1.ChangeOwnPasswordRequest) (*kbv1.ChangeOwnPasswordResponse, error) {
+	err := s.store.ChangeOwnPassword(ctx, req.UserId, req.OldPassword, req.NewPassword)
+	if errors.Is(err, store.ErrInvalidCredentials) {
+		return nil, errs.New(401, "current password is incorrect")
+	}
+	if err != nil {
+		return nil, errs.New(400, err.Error())
+	}
+	return &kbv1.ChangeOwnPasswordResponse{Ok: true}, nil
+}
+
+func (s *KBService) ListAPITokens(ctx context.Context, req *kbv1.ListAPITokensRequest) (*kbv1.ListAPITokensResponse, error) {
+	tokens, err := s.store.ListAPITokens(ctx, req.UserId)
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	out := make([]*kbv1.APITokenInfo, 0, len(tokens))
+	for _, t := range tokens {
+		out = append(out, toProtoToken(t))
+	}
+	return &kbv1.ListAPITokensResponse{Tokens: out}, nil
+}
+
+func (s *KBService) CreateAPIToken(ctx context.Context, req *kbv1.CreateAPITokenRequest) (*kbv1.CreateAPITokenResponse, error) {
+	tok, plaintext, err := s.store.CreateAPIToken(ctx, req.UserId, req.Name, req.Scopes, int(req.ExpiresDays))
+	if err != nil {
+		return nil, errs.New(400, err.Error())
+	}
+	s.store.AddAuditLog(ctx, req.Actor, "create_api_token", tok.TokenPrefix, "", "ok", fmt.Sprintf("name=%s scopes=%s", tok.Name, tok.Scopes))
+	return &kbv1.CreateAPITokenResponse{
+		Token:          toProtoToken(tok),
+		PlaintextToken: plaintext,
+	}, nil
+}
+
+func (s *KBService) RevokeAPIToken(ctx context.Context, req *kbv1.RevokeAPITokenRequest) (*kbv1.RevokeAPITokenResponse, error) {
+	ok, err := s.store.RevokeAPIToken(ctx, req.Id, req.UserId)
+	if err != nil {
+		return nil, errs.New(500, err.Error())
+	}
+	if ok {
+		s.store.AddAuditLog(ctx, req.Actor, "revoke_api_token", fmt.Sprintf("token#%d", req.Id), "", "ok", "")
+	}
+	return &kbv1.RevokeAPITokenResponse{Revoked: ok}, nil
 }
 
 // ReindexAll rebuilds the entire MySQL documents & skill_files index from the Git SSOT workspace.
@@ -776,7 +1062,6 @@ func (s *KBService) ReindexAll(ctx context.Context, req *kbv1.ReindexAllRequest)
 	}
 	headSHA, _ := s.repo.HeadSHA(ctx)
 
-	// Group skill files by scope/slug so relative link linter checks complete bundles.
 	type skillKey struct{ scope, slug string }
 	skillBundles := map[skillKey][]gitrepo.FileEntry{}
 	var docsCount, filesCount int32
@@ -791,7 +1076,7 @@ func (s *KBService) ReindexAll(ctx context.Context, req *kbv1.ReindexAllRequest)
 			skillBundles[k] = append(skillBundles[k], e)
 			continue
 		}
-		if _, err := s.indexDocument(ctx, e.RelPath, "kb", scope, slug, string(e.Content), headSHA); err == nil {
+		if _, err := s.indexDocument(ctx, e.RelPath, "kb", scope, slug, string(e.Content), headSHA, 0, ""); err == nil {
 			docsCount++
 		}
 	}
@@ -806,19 +1091,12 @@ func (s *KBService) ReindexAll(ctx context.Context, req *kbv1.ReindexAllRequest)
 			if rel == "SKILL.md" {
 				skillMD = string(f.Content)
 			}
-			_ = s.store.UpsertSkillFile(ctx, store.SkillFileRow{
-				SkillSlug:  k.slug,
-				Scope:      k.scope,
-				RelPath:    rel,
-				FileType:   detectFileType(rel),
-				SizeBytes:  f.SizeBytes,
-				SHA256:     f.SHA256,
-				Executable: f.Executable,
-			})
+			row := buildSkillFileRow(k.scope, k.slug, rel, f)
+			_ = s.store.UpsertSkillFile(ctx, row)
 			filesCount++
 		}
 		if skillMD != "" {
-			if _, err := s.indexSkillWithFiles(ctx, prefix+"SKILL.md", k.scope, k.slug, skillMD, headSHA, existingMap); err == nil {
+			if _, err := s.indexSkillWithFiles(ctx, prefix+"SKILL.md", k.scope, k.slug, skillMD, headSHA, existingMap, 0, ""); err == nil {
 				docsCount++
 			}
 		}
@@ -856,7 +1134,7 @@ func (s *KBService) ListAuditLogs(ctx context.Context, req *kbv1.ListAuditLogsRe
 
 func (s *KBService) GetSystemStatus(ctx context.Context, _ *kbv1.GetSystemStatusRequest) (*kbv1.GetSystemStatusResponse, error) {
 	head, _ := s.repo.HeadSHA(ctx)
-	docs, _ := s.store.ListDocuments(ctx, "", "", "", "")
+	docs, _ := s.store.ListDocuments(ctx, "", "", "", "", false)
 	exts, _ := s.store.ListExternalSources(ctx)
 
 	var totalSkills, localSkills, mcpOnlySkills, kbDocs int32
@@ -892,7 +1170,7 @@ func (s *KBService) GetSystemStatus(ctx context.Context, _ *kbv1.GetSystemStatus
 	}, nil
 }
 
-func (s *KBService) indexDocument(ctx context.Context, path, kind, scope, slug, content, sha string) (store.DocumentRow, error) {
+func (s *KBService) indexDocument(ctx context.Context, path, kind, scope, slug, content, sha string, ownerID int64, ownerName string) (store.DocumentRow, error) {
 	if kind == "skill" {
 		existingMap := map[string]bool{}
 		prefix := fmt.Sprintf("skills/%s/%s", scope, slug)
@@ -901,7 +1179,7 @@ func (s *KBService) indexDocument(ctx context.Context, path, kind, scope, slug, 
 				existingMap[strings.TrimPrefix(e.RelPath, prefix+"/")] = true
 			}
 		}
-		return s.indexSkillWithFiles(ctx, path, scope, slug, content, sha, existingMap)
+		return s.indexSkillWithFiles(ctx, path, scope, slug, content, sha, existingMap, ownerID, ownerName)
 	}
 	parsed := linter.ParseMarkdown(content, filepath.Base(slug))
 	row := store.DocumentRow{
@@ -917,14 +1195,17 @@ func (s *KBService) indexDocument(ctx context.Context, path, kind, scope, slug, 
 		ContentMD:   content,
 		LineCount:   parsed.LineCount,
 		GitSHA:      sha,
+		OwnerID:     ownerID,
+		OwnerName:   ownerName,
+		Visibility:  parsed.Visibility,
 	}
 	if err := s.store.UpsertDocument(ctx, row); err != nil {
 		return row, err
 	}
-	return s.store.GetDocument(ctx, path, "")
+	return s.store.GetDocument(ctx, path, "", false)
 }
 
-func (s *KBService) indexSkillWithFiles(ctx context.Context, path, scope, slug, content, sha string, existingFiles map[string]bool) (store.DocumentRow, error) {
+func (s *KBService) indexSkillWithFiles(ctx context.Context, path, scope, slug, content, sha string, existingFiles map[string]bool, ownerID int64, ownerName string) (store.DocumentRow, error) {
 	parsed, warnings := linter.LintSkill(slug, content, existingFiles)
 	var latestTag string
 	if tags, err := s.repo.ListTagsForPrefix(ctx, fmt.Sprintf("skill/%s/", slug)); err == nil && len(tags) > 0 {
@@ -945,14 +1226,17 @@ func (s *KBService) indexSkillWithFiles(ctx context.Context, path, scope, slug, 
 		LintWarnings: warnings,
 		GitSHA:       sha,
 		VersionTag:   latestTag,
+		OwnerID:      ownerID,
+		OwnerName:    ownerName,
+		Visibility:   parsed.Visibility,
 	}
 	if err := s.store.UpsertDocument(ctx, row); err != nil {
 		return row, err
 	}
-	return s.store.GetDocument(ctx, path, "")
+	return s.store.GetDocument(ctx, path, "", false)
 }
 
-func (s *KBService) reindexSkillPrefix(ctx context.Context, scope, slug, sha string) (store.DocumentRow, error) {
+func (s *KBService) reindexSkillPrefix(ctx context.Context, scope, slug, sha string, ownerID int64, ownerName string) (store.DocumentRow, error) {
 	prefix := fmt.Sprintf("skills/%s/%s", scope, slug)
 	entries, err := s.repo.WalkPrefix(prefix)
 	if err != nil {
@@ -967,20 +1251,89 @@ func (s *KBService) reindexSkillPrefix(ctx context.Context, scope, slug, sha str
 		if rel == "SKILL.md" {
 			skillMD = string(e.Content)
 		}
-		_ = s.store.UpsertSkillFile(ctx, store.SkillFileRow{
-			SkillSlug:  slug,
-			Scope:      scope,
-			RelPath:    rel,
-			FileType:   detectFileType(rel),
-			SizeBytes:  e.SizeBytes,
-			SHA256:     e.SHA256,
-			Executable: e.Executable,
-		})
+		_ = s.store.UpsertSkillFile(ctx, buildSkillFileRow(scope, slug, rel, e))
 	}
 	if skillMD == "" {
 		return store.DocumentRow{}, errors.New("SKILL.md missing in skill bundle")
 	}
-	return s.indexSkillWithFiles(ctx, prefix+"/SKILL.md", scope, slug, skillMD, sha, existingMap)
+	return s.indexSkillWithFiles(ctx, prefix+"/SKILL.md", scope, slug, skillMD, sha, existingMap, ownerID, ownerName)
+}
+
+func buildSkillFileRow(scope, slug, rel string, f gitrepo.FileEntry) store.SkillFileRow {
+	if ptr, ok := gitrepo.ParseBinaryPointer(f.Content); ok {
+		return store.SkillFileRow{
+			SkillSlug:   slug,
+			Scope:       scope,
+			RelPath:     rel,
+			FileType:    detectFileType(rel, true),
+			SizeBytes:   ptr.SizeBytes,
+			SHA256:      ptr.SHA256,
+			Executable:  ptr.Executable,
+			IsBinary:    true,
+			ContentType: ptr.ContentType,
+			StorageMode: "minio",
+			StorageKey:  ptr.StorageKey,
+		}
+	}
+	isBin := isBinaryPayload(rel, f.Content)
+	return store.SkillFileRow{
+		SkillSlug:   slug,
+		Scope:       scope,
+		RelPath:     rel,
+		FileType:    detectFileType(rel, isBin),
+		SizeBytes:   f.SizeBytes,
+		SHA256:      f.SHA256,
+		Executable:  f.Executable,
+		IsBinary:    isBin,
+		ContentType: detectContentType(rel, f.Content),
+		StorageMode: "git",
+	}
+}
+
+func isBinaryPayload(relPath string, data []byte) bool {
+	ext := strings.ToLower(filepath.Ext(relPath))
+	switch ext {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip", ".gz", ".tar", ".tgz", ".wasm", ".bin", ".exe", ".so", ".dylib", ".dll", ".o", ".a":
+		return true
+	}
+	if len(data) == 0 {
+		return false
+	}
+	sample := data
+	if len(sample) > 8192 {
+		sample = sample[:8192]
+	}
+	if bytes.IndexByte(sample, 0) >= 0 {
+		return true
+	}
+	return !utf8.Valid(sample)
+}
+
+func detectContentType(relPath string, data []byte) string {
+	switch strings.ToLower(filepath.Ext(relPath)) {
+	case ".md", ".mdx":
+		return "text/markdown"
+	case ".sh", ".bash":
+		return "text/x-shellscript"
+	case ".py":
+		return "text/x-python"
+	case ".json":
+		return "application/json"
+	case ".yaml", ".yml":
+		return "text/yaml"
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".svg":
+		return "image/svg+xml"
+	case ".wasm":
+		return "application/wasm"
+	}
+	if len(data) > 0 {
+		return http.DetectContentType(data)
+	}
+	return "text/plain"
 }
 
 func extractMarkdownSection(md, section string) string {
@@ -1021,8 +1374,9 @@ func extractMarkdownSection(md, section string) string {
 	return strings.Join(lines[startIdx:endIdx], "\n")
 }
 
-func detectFileType(relPath string) string {
-	switch strings.ToLower(filepath.Ext(relPath)) {
+func detectFileType(relPath string, isBin bool) string {
+	ext := strings.ToLower(filepath.Ext(relPath))
+	switch ext {
 	case ".md", ".mdx":
 		return "markdown"
 	case ".sh", ".bash":
@@ -1037,9 +1391,13 @@ func detectFileType(relPath string) string {
 		return "json"
 	case ".go":
 		return "go"
-	default:
-		return "text"
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg":
+		return "image"
 	}
+	if isBin {
+		return "binary"
+	}
+	return "text"
 }
 
 func shortSHA(sha string) string {
@@ -1091,6 +1449,9 @@ func toProtoDoc(d store.DocumentRow) *kbv1.Document {
 		LintWarnings: toProtoWarnings(d.LintWarnings),
 		GitSha:       d.GitSHA,
 		VersionTag:   d.VersionTag,
+		OwnerId:      d.OwnerID,
+		OwnerName:    d.OwnerName,
+		Visibility:   d.Visibility,
 		UpdatedAt:    d.UpdatedAt.Format(time.RFC3339),
 	}
 }
@@ -1099,18 +1460,21 @@ func toProtoTreeNodes(in []*store.TreeNode) []*kbv1.TreeNode {
 	out := make([]*kbv1.TreeNode, 0, len(in))
 	for _, n := range in {
 		out = append(out, &kbv1.TreeNode{
-			Name:      n.Name,
-			Path:      n.Path,
-			NodeType:  n.NodeType,
-			Kind:      n.Kind,
-			Scope:     n.Scope,
-			Slug:      n.Slug,
-			Delivery:  n.Delivery,
-			Title:     n.Title,
-			Summary:   n.Summary,
-			Tags:      n.Tags,
-			LintCount: n.LintCount,
-			Children:  toProtoTreeNodes(n.Children),
+			Name:       n.Name,
+			Path:       n.Path,
+			NodeType:   n.NodeType,
+			Kind:       n.Kind,
+			Scope:      n.Scope,
+			Slug:       n.Slug,
+			Delivery:   n.Delivery,
+			Title:      n.Title,
+			Summary:    n.Summary,
+			Tags:       n.Tags,
+			LintCount:  n.LintCount,
+			Visibility: n.Visibility,
+			OwnerId:    n.OwnerID,
+			OwnerName:  n.OwnerName,
+			Children:   toProtoTreeNodes(n.Children),
 		})
 	}
 	return out
@@ -1134,5 +1498,41 @@ func toProtoExternalSource(r store.ExternalSourceRow) *kbv1.ExternalSource {
 		LastError:     r.LastError,
 		LastCheckedAt: checked,
 		UpdatedAt:     r.UpdatedAt.Format(time.RFC3339),
+	}
+}
+
+func toProtoUser(u store.UserRow) *kbv1.UserInfo {
+	return &kbv1.UserInfo{
+		Id:          u.ID,
+		Username:    u.Username,
+		DisplayName: u.DisplayName,
+		Role:        u.Role,
+		Status:      u.Status,
+		CreatedAt:   u.CreatedAt.Format(time.RFC3339),
+		UpdatedAt:   u.UpdatedAt.Format(time.RFC3339),
+	}
+}
+
+func toProtoToken(t store.APITokenRow) *kbv1.APITokenInfo {
+	var exp, used, rev string
+	if t.ExpiresAt != nil {
+		exp = t.ExpiresAt.Format(time.RFC3339)
+	}
+	if t.LastUsedAt != nil {
+		used = t.LastUsedAt.Format(time.RFC3339)
+	}
+	if t.RevokedAt != nil {
+		rev = t.RevokedAt.Format(time.RFC3339)
+	}
+	return &kbv1.APITokenInfo{
+		Id:          t.ID,
+		UserId:      t.UserID,
+		Name:        t.Name,
+		TokenPrefix: t.TokenPrefix,
+		Scopes:      t.Scopes,
+		ExpiresAt:   exp,
+		LastUsedAt:  used,
+		RevokedAt:   rev,
+		CreatedAt:   t.CreatedAt.Format(time.RFC3339),
 	}
 }

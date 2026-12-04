@@ -12,14 +12,17 @@ import (
 	"trpc.group/trpc-go/trpc-go/client"
 
 	kbv1 "knowledge-base/gen/go/trpc/kb/v1"
+	"knowledge-base/services/kb-gateway/internal/authctx"
 )
 
 type mockClient struct {
 	kbv1.KnowledgeBaseServiceClientProxy
-	upsertedPath string
+	upsertedPath   string
+	lastPublicOnly bool
 }
 
-func (m *mockClient) GetTree(_ context.Context, _ *kbv1.GetTreeRequest, _ ...client.Option) (*kbv1.GetTreeResponse, error) {
+func (m *mockClient) GetTree(_ context.Context, req *kbv1.GetTreeRequest, _ ...client.Option) (*kbv1.GetTreeResponse, error) {
+	m.lastPublicOnly = req.PublicOnly
 	return &kbv1.GetTreeResponse{
 		TotalDocs:   1,
 		TotalSkills: 1,
@@ -30,6 +33,7 @@ func (m *mockClient) GetTree(_ context.Context, _ *kbv1.GetTreeRequest, _ ...cli
 }
 
 func (m *mockClient) SearchDocuments(_ context.Context, req *kbv1.SearchDocumentsRequest, _ ...client.Option) (*kbv1.SearchDocumentsResponse, error) {
+	m.lastPublicOnly = req.PublicOnly
 	return &kbv1.SearchDocumentsResponse{
 		Mode: "ngram",
 		Hits: []*kbv1.SearchHit{
@@ -42,6 +46,7 @@ func (m *mockClient) SearchDocuments(_ context.Context, req *kbv1.SearchDocument
 					Slug:        "kb-quickstart",
 					Scope:       "personal",
 					Delivery:    "local",
+					Visibility:  "public",
 					Description: "Quickstart skill",
 				},
 			},
@@ -50,14 +55,16 @@ func (m *mockClient) SearchDocuments(_ context.Context, req *kbv1.SearchDocument
 }
 
 func (m *mockClient) GetDocument(_ context.Context, req *kbv1.GetDocumentRequest, _ ...client.Option) (*kbv1.GetDocumentResponse, error) {
+	m.lastPublicOnly = req.PublicOnly
 	return &kbv1.GetDocumentResponse{
 		Document: &kbv1.Document{
-			Path:      req.Path,
-			Slug:      req.Slug,
-			Scope:     "personal",
-			Delivery:  "local",
-			Title:     "Sample",
-			ContentMd: "# Hello MCP",
+			Path:       req.Path,
+			Slug:       req.Slug,
+			Scope:      "personal",
+			Delivery:   "local",
+			Visibility: "public",
+			Title:      "Sample",
+			ContentMd:  "# Hello MCP",
 		},
 	}, nil
 }
@@ -73,19 +80,21 @@ func (m *mockClient) UpsertDocument(_ context.Context, req *kbv1.UpsertDocumentR
 	return &kbv1.UpsertDocumentResponse{
 		CommitSha: "deadbeef1234",
 		Document: &kbv1.Document{
-			Path:  req.Path,
-			Title: "Upserted",
+			Path:       req.Path,
+			Title:      "Upserted",
+			Visibility: "private",
 		},
 	}, nil
 }
 
-func postMCP(t *testing.T, h http.Handler, body map[string]any) map[string]any {
+func postMCP(t *testing.T, h http.Handler, p authctx.Principal, body map[string]any) map[string]any {
 	t.Helper()
 	raw, _ := json.Marshal(body)
 	req := httptest.NewRequest(http.MethodPost, "/api/mcp", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	req.Header.Set("User-Agent", "codex-cli/0.149.1")
+	req = req.WithContext(authctx.WithPrincipal(req.Context(), p))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -98,12 +107,14 @@ func postMCP(t *testing.T, h http.Handler, body map[string]any) map[string]any {
 	return out
 }
 
-func TestStreamableHTTPMCP(t *testing.T) {
+func TestStreamableHTTPMCPWithRBAC(t *testing.T) {
 	mc := &mockClient{}
 	h := NewHandler(mc)
+	anon := authctx.Principal{Via: "anonymous"}
+	editor := authctx.Principal{Authenticated: true, UserID: 2, Username: "alice", Role: "editor", TokenScopes: "read_write", Via: "token"}
 
 	// 1. initialize
-	initResp := postMCP(t, h, map[string]any{
+	initResp := postMCP(t, h, anon, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      1,
 		"method":  "initialize",
@@ -118,7 +129,7 @@ func TestStreamableHTTPMCP(t *testing.T) {
 	}
 
 	// 2. tools/list
-	listResp := postMCP(t, h, map[string]any{
+	listResp := postMCP(t, h, anon, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      2,
 		"method":  "tools/list",
@@ -129,10 +140,35 @@ func TestStreamableHTTPMCP(t *testing.T) {
 		t.Fatalf("expected 6 MCP tools, got %d", len(tools))
 	}
 
-	// 3. tools/call kb_upsert
-	callResp := postMCP(t, h, map[string]any{
+	// 3. Anonymous kb_tree forces publicOnly=true
+	postMCP(t, h, anon, map[string]any{
 		"jsonrpc": "2.0",
 		"id":      3,
+		"method":  "tools/call",
+		"params":  map[string]any{"name": "kb_tree", "arguments": map[string]any{}},
+	})
+	if !mc.lastPublicOnly {
+		t.Fatalf("expected anonymous kb_tree to set PublicOnly=true")
+	}
+
+	// 4. Anonymous kb_upsert is denied
+	anonUpsert := postMCP(t, h, anon, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      4,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name":      "kb_upsert",
+			"arguments": map[string]any{"path": "notes/mcp-check", "content": "# Deny"},
+		},
+	})
+	if !strings.Contains(mustJSON(anonUpsert), "permission denied") {
+		t.Fatalf("expected permission denied for anonymous kb_upsert: %v", anonUpsert)
+	}
+
+	// 5. Editor token kb_upsert succeeds
+	callResp := postMCP(t, h, editor, map[string]any{
+		"jsonrpc": "2.0",
+		"id":      5,
 		"method":  "tools/call",
 		"params": map[string]any{
 			"name": "kb_upsert",
@@ -145,8 +181,12 @@ func TestStreamableHTTPMCP(t *testing.T) {
 	if mc.upsertedPath != "knowledge/notes/mcp-check.md" {
 		t.Fatalf("expected normalized path knowledge/notes/mcp-check.md, got %q", mc.upsertedPath)
 	}
-	rawCall, _ := json.Marshal(callResp)
-	if !strings.Contains(string(rawCall), "deadbeef1234") {
-		t.Fatalf("expected commit sha in response: %s", string(rawCall))
+	if !strings.Contains(mustJSON(callResp), "deadbeef1234") {
+		t.Fatalf("expected commit sha in response: %v", callResp)
 	}
+}
+
+func mustJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
 }

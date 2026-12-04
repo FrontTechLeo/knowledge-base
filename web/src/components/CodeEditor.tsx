@@ -31,6 +31,31 @@ function getLangExtension(filename = 'doc.md') {
   return markdown();
 }
 
+function extractFilesFromClipboard(cd: DataTransfer | null): File[] {
+  if (!cd) return [];
+  const out: File[] = [];
+  if (cd.items && cd.items.length > 0) {
+    for (const item of Array.from(cd.items)) {
+      if (item.kind === 'file') {
+        const f = item.getAsFile();
+        if (f) out.push(f);
+      }
+    }
+  }
+  if (out.length === 0 && cd.files && cd.files.length > 0) {
+    out.push(...Array.from(cd.files));
+  }
+  return out;
+}
+
+function normalizeClipboardFile(file: File): File {
+  const name = file.name && file.name !== 'image.png' ? file.name : '';
+  if (name) return file;
+  const ext = file.type.split('/')[1]?.replace('+xml', '') || 'png';
+  const stamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+  return new File([file], `paste-${stamp}.${ext}`, { type: file.type || 'image/png' });
+}
+
 export const CodeEditor: React.FC<CodeEditorProps> = ({
   value,
   onChange,
@@ -80,19 +105,31 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       },
     });
 
-    const handleAssetInsertion = async (view: EditorView, files: FileList | null) => {
-      if (!files || files.length === 0 || !onUploadRef.current) return false;
-      const img = Array.from(files).find((f) => f.type.startsWith('image/')) || files[0];
-      if (!img) return false;
-      const url = await onUploadRef.current(img);
-      if (!url) return false;
-      const snippet = img.type.startsWith('image/')
-        ? `![${img.name}](${url})`
-        : `[${img.name}](${url})`;
+    const handleAssetInsertion = async (view: EditorView, rawFiles: File[]) => {
+      if (rawFiles.length === 0 || !onUploadRef.current) return false;
+      const picked = rawFiles.find((f) => f.type.startsWith('image/')) || rawFiles[0];
+      if (!picked) return false;
+      const file = normalizeClipboardFile(picked);
+
+      const placeholder = `![Uploading ${file.name}...]()`;
       const pos = view.state.selection.main.head;
       view.dispatch({
-        changes: { from: pos, to: pos, insert: snippet },
+        changes: { from: pos, to: pos, insert: placeholder },
       });
+
+      const url = await onUploadRef.current(file);
+      const currentDoc = view.state.doc.toString();
+      const idx = currentDoc.indexOf(placeholder);
+      if (idx >= 0) {
+        const replacement = url
+          ? file.type.startsWith('image/')
+            ? `![${file.name}](${url})`
+            : `[${file.name}](${url})`
+          : '';
+        view.dispatch({
+          changes: { from: idx, to: idx + placeholder.length, insert: replacement },
+        });
+      }
       return true;
     };
 
@@ -128,8 +165,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         }),
         EditorView.domEventHandlers({
           paste: (event, view) => {
-            const files = event.clipboardData?.files;
-            if (files && files.length > 0 && onUploadRef.current) {
+            if (view.state.readOnly || !onUploadRef.current) return false;
+            const files = extractFilesFromClipboard(event.clipboardData);
+            if (files.length > 0) {
               event.preventDefault();
               void handleAssetInsertion(view, files);
               return true;
@@ -137,8 +175,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             return false;
           },
           drop: (event, view) => {
-            const files = event.dataTransfer?.files;
-            if (files && files.length > 0 && onUploadRef.current) {
+            if (view.state.readOnly || !onUploadRef.current) return false;
+            const files = extractFilesFromClipboard(event.dataTransfer);
+            if (files.length > 0) {
               event.preventDefault();
               void handleAssetInsertion(view, files);
               return true;

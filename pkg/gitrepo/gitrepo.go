@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -24,6 +25,36 @@ var (
 	ErrInvalidPath = errors.New("invalid repository relative path")
 	ErrNotFound    = errors.New("file not found in repository")
 )
+
+// BinaryPointer represents metadata stored in Git when a large (>2MB) skill binary lives in MinIO.
+type BinaryPointer struct {
+	KBBinaryPointer int    `json:"kb_binary_pointer"`
+	StorageKey      string `json:"storage_key"`
+	SHA256          string `json:"sha256"`
+	SizeBytes       int64  `json:"size_bytes"`
+	ContentType     string `json:"content_type"`
+	Executable      bool   `json:"executable"`
+}
+
+// ParseBinaryPointer checks if file content is a KB MinIO binary pointer JSON file.
+func ParseBinaryPointer(data []byte) (BinaryPointer, bool) {
+	trimmed := bytes.TrimSpace(data)
+	if !bytes.HasPrefix(trimmed, []byte(`{"kb_binary_pointer"`)) {
+		return BinaryPointer{}, false
+	}
+	var ptr BinaryPointer
+	if err := json.Unmarshal(trimmed, &ptr); err != nil || ptr.KBBinaryPointer != 1 || ptr.StorageKey == "" {
+		return BinaryPointer{}, false
+	}
+	return ptr, true
+}
+
+// MarshalBinaryPointer serializes a BinaryPointer for storage in Git.
+func MarshalBinaryPointer(ptr BinaryPointer) []byte {
+	ptr.KBBinaryPointer = 1
+	b, _ := json.Marshal(ptr)
+	return append(b, '\n')
+}
 
 // Repo manages the Git Single Source of Truth (SSOT) workspace.
 type Repo struct {
@@ -62,6 +93,146 @@ type DiffResult struct {
 	NewContent string
 	FromSHA    string
 	ToSHA      string
+}
+
+// StarterAgentIntegrationGuide returns the canonical public guide markdown for three-agent integration.
+func StarterAgentIntegrationGuide() string {
+	const raw = `---
+title: 三端 Agent 接入与联调指南
+tags: [codex, antigravity, deepseek-harness, mcp, kb-sync]
+visibility: public
+summary: 详解 Remote MCP 与 kb-sync CLI 的分工、一键安装方式、公开/私有 Token 鉴权策略，以及 Codex、Antigravity、DeepSeek Harness 的接入步骤。
+---
+
+# 三端 Agent 接入与联调指南
+
+本平台通过 **两条互补通道** 为本地与远程 Coding Agent 赋能：
+
+| 通道 | 协议 / 工具 | 适用内容 | 鉴权策略 |
+| --- | --- | --- | --- |
+| **在线知识检索与回写** | **Remote MCP**（Streamable HTTP ''/api/mcp''） | 知识库文档（''kb_tree''、''kb_search''、''kb_read''、''kb_upsert''）及长尾 ''mcp-only'' Skill | **不带 Token**：仅访问 ''visibility: public'' 公开内容，禁止写操作<br>**带 Bearer Token**：解锁团队私有内容与 ''kb_upsert'' 回写（需 ''editor''/''admin''） |
+| **本地 Skill 与脚本同步** | **''kb-sync'' CLI**（轻量 Go 单文件命令行工具） | ''delivery: local'' 的高频 Skill（含 ''scripts/''、''references/'' 及二进制可执行工具） | **不带 Token**：仅拉取公开 Skill<br>**带 ''--token''**：拉取公开 + 团队私有 Skill |
+
+---
+
+## 一、''kb-sync'' 是什么？怎么在本机安装？
+
+**''kb-sync''** 是本平台自带的 **本地 Skill 同步命令行工具**（纯静态编译 Go 二进制，零运行时依赖）。
+现代 Coding Agent 往往需要在本地直接执行 Skill 目录下的 ''scripts/*.sh''、''*.py'' 或二进制工具，因此需要通过 ''kb-sync'' 把平台上的 ''delivery: local'' Skill 同步到本地目录：
+
+* **共享目录**：''~/.agents/skills/<slug>/''（**Codex** 与 **DeepSeek Harness** 原生扫描）
+* **Antigravity 软链目录**：''~/.gemini/config/skills/<slug>/''（**Antigravity ''agy''** 全局扫描）
+* 同时自动跳过 ''delivery: mcp-only'' 的长尾 Skill，避免撑爆 Agent 初始提示词上下文预算；且通过 ''.kb-managed.json'' 精准跟踪托管条目，**不会删除你手工安装的其他 Skill**。
+
+### 1.1 一键安装 ''kb-sync''（Linux / macOS）
+
+在终端执行（会自动识别系统架构并安装至 ''~/.local/bin/kb-sync''）：
+
+~~~bash
+curl -fsSL http://192.168.137.240:3800/api/cli/install.sh | sh
+~~~
+
+> 如果 ''~/.local/bin'' 尚未加入 ''PATH''，请在 ''~/.bashrc'' 或 ''~/.zshrc'' 中追加：''export PATH="$HOME/.local/bin:$PATH"''。
+
+### 1.2 使用 ''kb-sync'' 同步 Skill
+
+~~~bash
+# 1. 仅预览可同步清单（不写入磁盘）
+kb-sync --url http://192.168.137.240:3800 --dry-run
+
+# 2. 公开模式（免凭证，仅拉取 visibility: public 的本地 Skill）
+kb-sync --url http://192.168.137.240:3800
+
+# 3. 私有模式（传入个人 PAT Token，同时拉取公开 + 团队私有 Skill）
+export KB_AUTH_TOKEN="kb_pat_你的个人Token"
+kb-sync --url http://192.168.137.240:3800
+# 或显式传参：
+kb-sync --url http://192.168.137.240:3800 --token "kb_pat_你的个人Token"
+~~~
+
+---
+
+## 二、获取个人访问 Token（仅访问公开内容可跳过）
+
+1. 在 Web 控制台右上角点击 **“登录”**（默认管理员 ''admin'' / ''admin123''，或使用管理员为你分配的账户）。
+2. 登录后点击右上角 **“个人 Token”**，创建一个新 Token（''read'' 仅检索拉取；''read_write'' 支持 MCP ''kb_upsert'' 回写）。
+3. 复制生成的 ''kb_pat_...'' Token（仅在创建时显示一次）并写入本地环境变量：
+
+~~~bash
+# 建议写入 ~/.bashrc 或 ~/.zshrc
+export KB_AUTH_TOKEN="kb_pat_你的个人Token"
+~~~
+
+---
+
+## 三、三端 Agent MCP 接入配置
+
+### 1. Codex CLI
+
+~~~bash
+# 公开免密接入（仅可查询 public 内容）：
+codex mcp add local-kb --url http://192.168.137.240:3800/api/mcp
+
+# 私有 + 读写接入（推荐：先导出 KB_AUTH_TOKEN 环境变量）：
+codex mcp add local-kb --url http://192.168.137.240:3800/api/mcp --bearer-token-env-var KB_AUTH_TOKEN
+
+# 查看状态：
+codex mcp list
+~~~
+
+### 2. Antigravity (''agy'')
+
+编辑 ''~/.gemini/config/mcp_config.json''：
+
+~~~json
+{
+  "mcpServers": {
+    "local-kb": {
+      "url": "http://192.168.137.240:3800/api/mcp"
+    }
+  }
+}
+~~~
+
+> 若需接入团队私有资源，可在支持请求头的客户端配置中携带 ''Authorization: Bearer kb_pat_...''，或本地通过 ''kb-sync --token'' 将 Skill 同步至 ''~/.gemini/config/skills/''。
+
+### 3. DeepSeek Harness (''dsh'')
+
+编辑 ''~/.dsh/profiles/web/cordis.patch.yml''（注意使用 ''- insert:'' 补丁语法）：
+
+~~~yaml
+- insert:
+    - id: mcp-kb
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: kb
+        transport: streamable-http
+        url: http://192.168.137.240:3800/api/mcp
+        # 如需访问私有资源与回写，取消下一行注释并导出 KB_AUTH_TOKEN：
+        # headers:
+        #   Authorization: !!js ''Bearer ${process.env.KB_AUTH_TOKEN}''
+~~~
+
+---
+
+## 四、常用内置 MCP 工具速查
+
+* ''kb_tree(path?, depth?)''：浏览知识库与 Skill 分层目录树与一句话摘要
+* ''kb_search(query, top_k?, domain?)''：基于 MySQL 8.0 ''ngram'' 的中英文混合检索
+* ''kb_read(path, section?)''：读取完整知识库文档或指定章节
+* ''kb_upsert(path, content, commit_message?)''：回写复盘文档并自动生成 Git Commit（需 ''editor''/''admin'' 且 Token 含 ''read_write''）
+* ''skill_search(query, tag?, scope?)''：发现可用 Skill 摘要
+* ''skill_read(slug, file?)''：按需读取 ''SKILL.md'' 或附属脚本/参考文件
+
+---
+
+## 五、常见问题排查（FAQ）
+
+* **提示 ''Permission denied: this resource is private''**：当前请求未携带有效 Token 且目标文档/Skill 为 ''private''，请配置 ''KB_AUTH_TOKEN'' 或在 Web 端将其切换为 **公开**。
+* **提示 ''kb_upsert'' 权限不足**：确认当前登录/签发 Token 的账户角色为 ''editor'' 或 ''admin''，且 Token 作用域包含 ''read_write''。
+* **执行 ''kb-sync'' 后部分 Skill 未出现在本地**：检查该 Skill 的 Frontmatter 是否设置了 ''delivery: mcp-only''（该模式仅通过 MCP 按需加载），或该 Skill 为私有且执行时未传入 ''--token''。
+`
+	return strings.ReplaceAll(raw, "''", "`")
 }
 
 // New creates a Repo manager and ensures the Git directory is initialized with starter content if empty.
@@ -137,7 +308,6 @@ func (r *Repo) withWriteLock(ctx context.Context, fn func() error) error {
 		for time.Now().Before(deadline) {
 			ok, err := r.rdb.SetNX(ctx, lockKey, lockVal, 30*time.Second).Result()
 			if err != nil {
-				// Fallback to local mutex if Redis is temporarily unreachable.
 				break
 			}
 			if ok {
@@ -166,7 +336,6 @@ func (r *Repo) initIfNeeded(ctx context.Context) error {
 	gitDir := filepath.Join(r.dir, ".git")
 	if _, err := os.Stat(gitDir); os.IsNotExist(err) {
 		if _, err := r.runGit(ctx, "init", "-b", "main"); err != nil {
-			// Fallback for older git init
 			if _, err2 := r.runGit(ctx, "init"); err2 != nil {
 				return err2
 			}
@@ -185,7 +354,6 @@ func (r *Repo) initIfNeeded(ctx context.Context) error {
 		}
 	}
 
-	// Check if repo has any commits yet.
 	if _, err := r.runGit(ctx, "rev-parse", "--verify", "HEAD"); err != nil {
 		if err := r.seedStarterContent(ctx); err != nil {
 			return err
@@ -205,6 +373,7 @@ func (r *Repo) seedStarterContent(ctx context.Context) error {
 			content: `---
 title: Knowledge Base & Skill Hub 总览
 tags: [architecture, getting-started, mcp]
+visibility: public
 summary: 本地知识库与多端 Agent Skill 统一管理平台快速入门指南，支持 Codex、Antigravity 与 DeepSeek Harness。
 ---
 
@@ -228,35 +397,14 @@ flowchart LR
 ## 核心特性
 
 1. **Git 作为单一事实来源（SSOT）**：每次保存自动生成 Git Commit，支持 Diff 对比、SemVer Tag 与一键回滚。
-2. **多端 Skill 分发**：支持 ` + "`delivery: local`" + `（通过 ` + "`kb-sync`" + ` 同步到本地 ` + "`~/.agents/skills`" + ` 与 ` + "`~/.gemini/config/skills`" + `）与 ` + "`delivery: mcp-only`" + `（按需通过 MCP 拉取，不占初始上下文）。
-3. **Agent 读写闭环**：Agent 可通过 ` + "`kb_tree`" + `、` + "`kb_search`" + `、` + "`kb_read`" + ` 渐进检索，并在排查完毕后调用 ` + "`kb_upsert`" + ` 回写复盘文档。
+2. **多用户 RBAC 与公私分级**：支持管理员分配账户（` + "`admin` / `editor` / `viewer`" + `）；标记为 ` + "`visibility: public`" + ` 的资源可免凭证公开查看与拉取，私有资源通过个人 Token 安全授权。
+3. **多端 Skill 目录与二进制分发**：支持 Skill 嵌套目录树与任意二进制可执行文件上传，并通过 ` + "`kb-sync`" + ` 一键同步至 ` + "`~/.agents/skills`" + ` 与 ` + "`~/.gemini/config/skills`" + `。
+4. **Agent 读写闭环**：Agent 可通过 ` + "`kb_tree`" + `、` + "`kb_search`" + `、` + "`kb_read`" + ` 渐进检索，并在排查完毕后调用 ` + "`kb_upsert`" + ` 回写复盘文档。
 `,
 		},
 		{
-			path: "knowledge/guides/agent-integration.md",
-			content: `---
-title: 三端 Agent 接入与联调指南
-tags: [codex, antigravity, deepseek-harness, mcp]
-summary: 说明如何在 Codex、Antigravity (agy) 与 DeepSeek Harness (dsh) 中接入本平台 MCP 与本地 Skill 同步。
----
-
-# 三端 Agent 接入与联调指南
-
-## 1. Remote MCP (Streamable HTTP)
-
-平台在 ` + "`http://127.0.0.1:3800/api/mcp`" + ` 暴露标准 Streamable HTTP MCP 端点，内置 6 个工具：
-
-- ` + "`skill_search`" + `：按关键词或标签发现 Skill 摘要
-- ` + "`skill_read`" + `：读取 ` + "`SKILL.md`" + ` 或 ` + "`scripts/`" + `、` + "`references/`" + ` 附属文件
-- ` + "`kb_tree`" + `：浏览知识库分层目录树与一句话摘要
-- ` + "`kb_search`" + `：基于 MySQL 8.0 ` + "`ngram`" + ` 的中英文混合检索
-- ` + "`kb_read`" + `：读取知识库全文或指定 Markdown 章节
-- ` + "`kb_upsert`" + `：新建或更新知识库文档并自动 Git Commit
-
-## 2. 本地静态 Skill 同步
-
-执行 ` + "`kb-sync`" + ` 可将所有 ` + "`delivery: local`" + ` 的 Skill 平铺同步到 ` + "`~/.agents/skills/`" + ` 并软链至 ` + "`~/.gemini/config/skills/`" + `。
-`,
+			path:    "knowledge/guides/agent-integration.md",
+			content: StarterAgentIntegrationGuide(),
 		},
 		{
 			path: "skills/personal/kb-quickstart/SKILL.md",
@@ -264,6 +412,7 @@ summary: 说明如何在 Codex、Antigravity (agy) 与 DeepSeek Harness (dsh) �
 name: kb-quickstart
 description: Use this skill when onboarding a developer or verifying that local skill syncing works across Codex, Antigravity, and DeepSeek Harness.
 delivery: local
+visibility: public
 tags:
   - quickstart
   - onboarding
@@ -292,6 +441,7 @@ echo "Knowledge Base Skill Hub: local script execution OK ($(date -Iseconds))"
 			content: `# KB Quickstart Reference
 
 - Local skills are synced into ` + "`~/.agents/skills/<slug>`" + ` and symlinked into ` + "`~/.gemini/config/skills/<slug>`" + `.
+- Public skills (` + "`visibility: public`" + `) sync without credentials; private skills require a Bearer Token.
 - Skills marked with ` + "`delivery: mcp-only`" + ` remain remote and are fetched on demand via ` + "`skill_read`" + `.
 `,
 		},
@@ -301,6 +451,7 @@ echo "Knowledge Base Skill Hub: local script execution OK ($(date -Iseconds))"
 name: deep-research-notes
 description: Use this MCP-only skill when synthesizing long-tail research notes directly via skill_read without bloating local agent skill catalogs.
 delivery: mcp-only
+visibility: private
 tags:
   - research
   - mcp-only
@@ -308,7 +459,7 @@ tags:
 
 # Deep Research Notes (MCP-Only)
 
-This skill is intentionally configured with ` + "`delivery: mcp-only`" + ` so ` + "`kb-sync`" + ` skips writing it to local agent directories, while agents can discover it via ` + "`skill_search`" + ` and read it on demand via ` + "`skill_read`" + `.
+This skill is intentionally configured with ` + "`delivery: mcp-only`" + ` and ` + "`visibility: private`" + ` so ` + "`kb-sync`" + ` skips writing it to local agent directories, while authorized agents can discover it via ` + "`skill_search`" + ` and read it on demand via ` + "`skill_read`" + `.
 `,
 		},
 		{
@@ -368,13 +519,10 @@ func (r *Repo) WriteFile(ctx context.Context, relPath string, content []byte, ex
 		}
 		if executable {
 			_ = os.Chmod(full, 0o755)
-		} else if strings.HasSuffix(norm, ".sh") {
-			// Keep scripts usable if caller forgot executable flag? Only chmod 0644 unless requested.
 		}
 		if _, err := r.runGit(ctx, "add", "--", norm); err != nil {
 			return err
 		}
-		// Check if there are staged changes; if none, return current HEAD SHA cleanly.
 		if _, err := r.runGit(ctx, "diff", "--cached", "--quiet"); err == nil {
 			head, errHead := r.HeadSHA(ctx)
 			if errHead == nil {
@@ -665,7 +813,6 @@ func (r *Repo) GetDiff(ctx context.Context, relPath string, fromSHA string, toSH
 	oldContent, errOld := r.showFileAt(ctx, fromSHA, norm)
 	var diffOut string
 	if errOld != nil {
-		// Commit may be initial commit where parent doesn't exist
 		diffOut, _ = r.runGit(ctx, "show", "--format=", toSHA, "--", norm)
 	} else {
 		diffOut, _ = r.runGit(ctx, "diff", fromSHA, toSHA, "--", norm)

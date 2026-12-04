@@ -23,6 +23,9 @@ import (
 )
 
 func main() {
+	// Support up to 64MB frames so binary skill uploads/bundles flow smoothly over tRPC.
+	trpc.DefaultMaxFrameSize = 64 * 1024 * 1024
+
 	cfg := config.LoadFromEnv("kb-service")
 	if err := config.ExpandEnvInFiles("./conf/trpc_go.yaml", "./conf/polaris.yaml", "/app/conf/trpc_go.yaml", "/app/conf/polaris.yaml"); err != nil {
 		log.Fatalf("expand config env failed: %v", err)
@@ -46,6 +49,10 @@ func main() {
 	}
 	defer st.Close()
 
+	if err := st.EnsureDefaultAdmin(context.Background(), cfg.InitAdminUser, cfg.InitAdminPassword); err != nil {
+		log.Fatalf("ensure default admin failed: %v", err)
+	}
+
 	repo, err := gitrepo.New(cfg.RepoDir, cfg.GiteaContentRepoURL, rdb)
 	if err != nil {
 		log.Fatalf("init git repo failed: %v", err)
@@ -59,7 +66,6 @@ func main() {
 
 	kbSvc := service.NewKBService(cfg, repo, st, assets, rdb)
 
-	// Auto-index repository on initial empty database startup
 	if cnt, err := st.CountDocuments(context.Background()); err == nil && cnt == 0 {
 		res, err := kbSvc.ReindexAll(context.Background(), &kbv1.ReindexAllRequest{Actor: "system-startup"})
 		if err != nil {
@@ -69,7 +75,6 @@ func main() {
 		}
 	}
 
-	// Prometheus metrics + liveness endpoint
 	metricsMux := http.NewServeMux()
 	metricsMux.Handle("/metrics", promhttp.Handler())
 	metricsMux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
