@@ -244,11 +244,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
     return nodes.map((n) => {
       if (n.node_type === 'dir') {
         const dirRel = n.path === 'knowledge' ? '' : n.path.replace(/^\/+/, '').replace(/^knowledge\/?/, '').replace(/\/+$/, '');
-        const isActiveDir = activeFolder === dirRel;
         return (
           <div key={n.path} style={{ marginLeft: `${depth * 10}px` }}>
             <div
-              className={`tree-dir-row ${isActiveDir ? 'active' : ''}`}
+              className="tree-dir-row"
               onClick={() => setActiveFolder(dirRel)}
               title={dirRel ? `当前目录：knowledge/${dirRel}` : '根目录：knowledge/'}
             >

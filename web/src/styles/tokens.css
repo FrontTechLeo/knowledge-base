@@ -424,11 +424,6 @@ dialog.kb-dialog::backdrop {
   color: var(--text-primary);
 }
 
-.tree-dir-row.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .tree-dir-add {
   display: inline-flex;
   align-items: center;
@@ -443,8 +438,7 @@ dialog.kb-dialog::backdrop {
   opacity: 0.72;
 }
 
-.tree-dir-row:hover .tree-dir-add,
-.tree-dir-row.active .tree-dir-add {
+.tree-dir-row:hover .tree-dir-add {
   opacity: 1;
 }
 
