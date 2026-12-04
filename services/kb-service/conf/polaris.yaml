@@ -1,0 +1,8 @@
+global:
+  serverConnector:
+    addresses:
+      - "${POLARIS_ADDR}"
+    protocol: grpc
+consumer:
+  localCache:
+    persistDir: ./data/polaris/backup

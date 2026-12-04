@@ -1,0 +1,24 @@
+global:
+  namespace: Development
+  env_name: test
+
+client:
+  timeout: 30000
+  namespace: Development
+  service:
+    - name: trpc.kb.v1.KnowledgeBaseService
+      namespace: Development
+      network: tcp
+      protocol: trpc
+      target: "${KB_SERVICE_TARGET}"
+      timeout: 30000
+
+plugins:
+  log:
+    default:
+      - writer: console
+        level: info
+  selector:
+    polarismesh:
+      protocol: grpc
+      address_list: "${POLARIS_ADDR}"

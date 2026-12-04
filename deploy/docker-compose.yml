@@ -1,0 +1,95 @@
+services:
+  kb-service:
+    build:
+      context: ..
+      dockerfile: services/kb-service/Dockerfile
+    image: ${IMAGE_REGISTRY:-192.168.137.240:5000}/kb/kb-service:${IMAGE_TAG:-latest}
+    container_name: kb-service
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      KB_REPO_DIR: /app/data/repo
+      MYSQL_DSN: ${MYSQL_DSN:-root:root@tcp(local-mysql:3306)/knowledge_base?parseTime=true&charset=utf8mb4&loc=Local}
+      REDIS_ADDR: ${REDIS_ADDR:-local-redis:6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-3}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-local-minio:9000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-kb-assets}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+      POLARIS_ADDR: ${POLARIS_ADDR:-polaris-standalone:8091}
+      GITEA_CONTENT_REPO_URL: ${GITEA_CONTENT_REPO_URL:-}
+      GITEA_WEB_BASE_URL: ${GITEA_WEB_BASE_URL:-http://192.168.137.240:3000/gitea_admin/kb-content}
+    volumes:
+      - kb_repo_data:/app/data/repo
+    networks:
+      - deploy_default
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:19193/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  kb-gateway:
+    build:
+      context: ..
+      dockerfile: services/kb-gateway/Dockerfile
+    image: ${IMAGE_REGISTRY:-192.168.137.240:5000}/kb/kb-gateway:${IMAGE_TAG:-latest}
+    container_name: kb-gateway
+    restart: unless-stopped
+    depends_on:
+      kb-service:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      HTTP_PORT: ":18180"
+      METRICS_PORT: ":18190"
+      POLARIS_ADDR: ${POLARIS_ADDR:-polaris-standalone:8091}
+      KB_SERVICE_TARGET: ${KB_SERVICE_TARGET:-polarismesh://trpc.kb.v1.KnowledgeBaseService}
+      AUTH_MODE: ${AUTH_MODE:-none}
+      KB_AUTH_TOKEN: ${KB_AUTH_TOKEN:-}
+    ports:
+      - "127.0.0.1:${KB_GATEWAY_PORT:-18180}:18180"
+    networks:
+      - deploy_default
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:18180/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  kb-web:
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
+    image: ${IMAGE_REGISTRY:-192.168.137.240:5000}/kb/kb-web:${IMAGE_TAG:-latest}
+    container_name: kb-web
+    restart: unless-stopped
+    depends_on:
+      kb-gateway:
+        condition: service_healthy
+    environment:
+      BACKEND_HOST: kb-gateway
+      BACKEND_PORT: 18180
+    ports:
+      - "127.0.0.1:${KB_WEB_PORT:-3800}:80"
+    networks:
+      - deploy_default
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  kb_repo_data:
+
+networks:
+  deploy_default:
+    external: true

@@ -1,0 +1,457 @@
+syntax = "proto3";
+
+package trpc.kb.v1;
+
+option go_package = "knowledge-base/gen/go/trpc/kb/v1;kbv1";
+
+service KnowledgeBaseService {
+  rpc Health(HealthRequest) returns (HealthResponse);
+
+  // Tree & Documents
+  rpc GetTree(GetTreeRequest) returns (GetTreeResponse);
+  rpc ListDocuments(ListDocumentsRequest) returns (ListDocumentsResponse);
+  rpc GetDocument(GetDocumentRequest) returns (GetDocumentResponse);
+  rpc UpsertDocument(UpsertDocumentRequest) returns (UpsertDocumentResponse);
+  rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse);
+
+  // Skill Multi-File & Tag Management
+  rpc ListSkillFiles(ListSkillFilesRequest) returns (ListSkillFilesResponse);
+  rpc GetSkillFile(GetSkillFileRequest) returns (GetSkillFileResponse);
+  rpc UpsertSkillFile(UpsertSkillFileRequest) returns (UpsertSkillFileResponse);
+  rpc DeleteSkillFile(DeleteSkillFileRequest) returns (DeleteSkillFileResponse);
+  rpc CreateSkillTag(CreateSkillTagRequest) returns (CreateSkillTagResponse);
+
+  // Search
+  rpc SearchDocuments(SearchDocumentsRequest) returns (SearchDocumentsResponse);
+
+  // Git History, Diff & Rollback
+  rpc ListGitHistory(ListGitHistoryRequest) returns (ListGitHistoryResponse);
+  rpc GetGitDiff(GetGitDiffRequest) returns (GetGitDiffResponse);
+  rpc RollbackDocument(RollbackDocumentRequest) returns (RollbackDocumentResponse);
+
+  // Local Skill Sync Bundle
+  rpc GetSkillBundle(GetSkillBundleRequest) returns (GetSkillBundleResponse);
+
+  // MinIO Assets
+  rpc UploadAsset(UploadAssetRequest) returns (UploadAssetResponse);
+  rpc GetAsset(GetAssetRequest) returns (GetAssetResponse);
+
+  // External Skill Hub
+  rpc ListExternalSources(ListExternalSourcesRequest) returns (ListExternalSourcesResponse);
+  rpc ImportExternalSkill(ImportExternalSkillRequest) returns (ImportExternalSkillResponse);
+  rpc CheckExternalUpdate(CheckExternalUpdateRequest) returns (CheckExternalUpdateResponse);
+  rpc SyncExternalSkill(SyncExternalSkillRequest) returns (SyncExternalSkillResponse);
+  rpc ForkExternalSkill(ForkExternalSkillRequest) returns (ForkExternalSkillResponse);
+
+  // Admin & Audit
+  rpc ReindexAll(ReindexAllRequest) returns (ReindexAllResponse);
+  rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse);
+  rpc GetSystemStatus(GetSystemStatusRequest) returns (GetSystemStatusResponse);
+}
+
+message HealthRequest {}
+
+message ComponentHealth {
+  string name = 1;
+  bool ok = 2;
+  string message = 3;
+}
+
+message HealthResponse {
+  bool ok = 1;
+  string service = 2;
+  string version = 3;
+  repeated ComponentHealth components = 4;
+}
+
+message LintWarning {
+  string level = 1; // error | warning | info
+  string code = 2;
+  string message = 3;
+  int32 line = 4;
+}
+
+message Document {
+  int64 id = 1;
+  string path = 2;
+  string kind = 3; // skill | kb
+  string slug = 4;
+  string scope = 5; // personal | external | knowledge
+  string delivery = 6; // local | mcp-only
+  string title = 7;
+  string description = 8;
+  repeated string tags = 9;
+  string summary = 10;
+  string content_md = 11;
+  int32 line_count = 12;
+  repeated LintWarning lint_warnings = 13;
+  string git_sha = 14;
+  string version_tag = 15;
+  string updated_at = 16;
+}
+
+message TreeNode {
+  string name = 1;
+  string path = 2;
+  string node_type = 3; // dir | skill | doc
+  string kind = 4;
+  string scope = 5;
+  string slug = 6;
+  string delivery = 7;
+  string title = 8;
+  string summary = 9;
+  repeated string tags = 10;
+  int32 lint_count = 11;
+  repeated TreeNode children = 12;
+}
+
+message GetTreeRequest {
+  string path = 1;
+  int32 depth = 2;
+}
+
+message GetTreeResponse {
+  repeated TreeNode nodes = 1;
+  int32 total_skills = 2;
+  int32 total_docs = 3;
+}
+
+message ListDocumentsRequest {
+  string kind = 1;
+  string scope = 2;
+  string tag = 3;
+  string prefix = 4;
+}
+
+message ListDocumentsResponse {
+  repeated Document documents = 1;
+}
+
+message GetDocumentRequest {
+  string path = 1;
+  string slug = 2;
+  string section = 3;
+}
+
+message GetDocumentResponse {
+  Document document = 1;
+}
+
+message UpsertDocumentRequest {
+  string path = 1;
+  string content_md = 2;
+  string commit_message = 3;
+  string actor = 4;
+}
+
+message UpsertDocumentResponse {
+  Document document = 1;
+  string commit_sha = 2;
+}
+
+message DeleteDocumentRequest {
+  string path = 1;
+  string commit_message = 2;
+  string actor = 3;
+}
+
+message DeleteDocumentResponse {
+  bool deleted = 1;
+  string commit_sha = 2;
+}
+
+message SkillFile {
+  string skill_slug = 1;
+  string scope = 2;
+  string rel_path = 3;
+  string file_type = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  bool executable = 7;
+  string content = 8;
+  string updated_at = 9;
+}
+
+message ListSkillFilesRequest {
+  string slug = 1;
+  string scope = 2;
+}
+
+message ListSkillFilesResponse {
+  repeated SkillFile files = 1;
+  Document skill_doc = 2;
+}
+
+message GetSkillFileRequest {
+  string slug = 1;
+  string scope = 2;
+  string rel_path = 3;
+}
+
+message GetSkillFileResponse {
+  SkillFile file = 1;
+}
+
+message UpsertSkillFileRequest {
+  string slug = 1;
+  string scope = 2;
+  string rel_path = 3;
+  string content = 4;
+  bool executable = 5;
+  string commit_message = 6;
+  string actor = 7;
+}
+
+message UpsertSkillFileResponse {
+  SkillFile file = 1;
+  repeated LintWarning lint_warnings = 2;
+  string commit_sha = 3;
+}
+
+message DeleteSkillFileRequest {
+  string slug = 1;
+  string scope = 2;
+  string rel_path = 3;
+  string commit_message = 4;
+  string actor = 5;
+}
+
+message DeleteSkillFileResponse {
+  bool deleted = 1;
+  string commit_sha = 2;
+}
+
+message CreateSkillTagRequest {
+  string slug = 1;
+  string scope = 2;
+  string version = 3;
+  string message = 4;
+  string actor = 5;
+}
+
+message CreateSkillTagResponse {
+  string tag_name = 1;
+  string commit_sha = 2;
+}
+
+message SearchDocumentsRequest {
+  string query = 1;
+  string kind = 2;
+  string scope = 3;
+  string tag = 4;
+  string domain = 5;
+  int32 top_k = 6;
+}
+
+message SearchHit {
+  Document document = 1;
+  double score = 2;
+  string snippet = 3;
+}
+
+message SearchDocumentsResponse {
+  repeated SearchHit hits = 1;
+  string mode = 2; // ngram | like
+}
+
+message GitCommit {
+  string sha = 1;
+  string short_sha = 2;
+  string author = 3;
+  string date = 4;
+  string message = 5;
+  repeated string tags = 6;
+}
+
+message ListGitHistoryRequest {
+  string path = 1;
+  int32 limit = 2;
+}
+
+message ListGitHistoryResponse {
+  repeated GitCommit commits = 1;
+}
+
+message GetGitDiffRequest {
+  string path = 1;
+  string from_sha = 2;
+  string to_sha = 3;
+}
+
+message GetGitDiffResponse {
+  string diff = 1;
+  string old_content = 2;
+  string new_content = 3;
+  string from_sha = 4;
+  string to_sha = 5;
+}
+
+message RollbackDocumentRequest {
+  string path = 1;
+  string target_sha = 2;
+  string actor = 3;
+}
+
+message RollbackDocumentResponse {
+  Document document = 1;
+  string commit_sha = 2;
+}
+
+message SkillBundleFile {
+  string rel_path = 1;
+  bytes content = 2;
+  bool executable = 3;
+  string sha256 = 4;
+}
+
+message SkillBundleItem {
+  string slug = 1;
+  string scope = 2;
+  string description = 3;
+  string version_tag = 4;
+  string bundle_hash = 5;
+  repeated SkillBundleFile files = 6;
+}
+
+message GetSkillBundleRequest {
+  bool include_content = 1;
+}
+
+message GetSkillBundleResponse {
+  repeated SkillBundleItem skills = 1;
+  string generated_at = 2;
+}
+
+message UploadAssetRequest {
+  string filename = 1;
+  string content_type = 2;
+  bytes data = 3;
+  string actor = 4;
+}
+
+message UploadAssetResponse {
+  string key = 1;
+  string url = 2;
+  int64 size_bytes = 3;
+  string content_type = 4;
+}
+
+message GetAssetRequest {
+  string key = 1;
+}
+
+message GetAssetResponse {
+  bytes data = 1;
+  string content_type = 2;
+}
+
+message ExternalSource {
+  int64 id = 1;
+  string slug = 2;
+  string repo_url = 3;
+  string branch = 4;
+  string subdir = 5;
+  string pinned_sha = 6;
+  string latest_sha = 7;
+  string sync_mode = 8;
+  string status = 9;
+  string last_error = 10;
+  string last_checked_at = 11;
+  string updated_at = 12;
+}
+
+message ListExternalSourcesRequest {}
+
+message ListExternalSourcesResponse {
+  repeated ExternalSource sources = 1;
+}
+
+message ImportExternalSkillRequest {
+  string repo_url = 1;
+  string branch = 2;
+  string subdir = 3;
+  string slug = 4;
+  string actor = 5;
+}
+
+message ImportExternalSkillResponse {
+  ExternalSource source = 1;
+  Document document = 2;
+  string commit_sha = 3;
+}
+
+message CheckExternalUpdateRequest {
+  string slug = 1;
+}
+
+message CheckExternalUpdateResponse {
+  ExternalSource source = 1;
+  bool has_update = 2;
+  string upstream_diff = 3;
+}
+
+message SyncExternalSkillRequest {
+  string slug = 1;
+  string actor = 2;
+}
+
+message SyncExternalSkillResponse {
+  ExternalSource source = 1;
+  string commit_sha = 2;
+}
+
+message ForkExternalSkillRequest {
+  string slug = 1;
+  string target_slug = 2;
+  string actor = 3;
+}
+
+message ForkExternalSkillResponse {
+  Document document = 1;
+  string commit_sha = 2;
+}
+
+message ReindexAllRequest {
+  string actor = 1;
+}
+
+message ReindexAllResponse {
+  int32 indexed_docs = 1;
+  int32 indexed_files = 2;
+  int64 duration_ms = 3;
+}
+
+message AuditLog {
+  int64 id = 1;
+  string actor = 2;
+  string action = 3;
+  string target_path = 4;
+  string commit_sha = 5;
+  string status = 6;
+  string detail = 7;
+  string created_at = 8;
+}
+
+message ListAuditLogsRequest {
+  int32 limit = 1;
+}
+
+message ListAuditLogsResponse {
+  repeated AuditLog logs = 1;
+}
+
+message GetSystemStatusRequest {}
+
+message GetSystemStatusResponse {
+  string repo_head_sha = 1;
+  string gitea_remote_url = 2;
+  string gitea_web_url = 3;
+  int32 total_skills = 4;
+  int32 total_local_skills = 5;
+  int32 total_mcp_only_skills = 6;
+  int32 total_kb_docs = 7;
+  int32 total_external_sources = 8;
+  string last_push_status = 9;
+  string last_push_time = 10;
+  repeated ComponentHealth components = 11;
+}

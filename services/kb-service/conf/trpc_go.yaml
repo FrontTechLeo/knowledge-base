@@ -1,0 +1,34 @@
+global:
+  namespace: Development
+  env_name: test
+
+server:
+  app: kb
+  server: kb-service
+  bin_path: ./
+  conf_path: ./conf/
+  data_path: ./data/
+  service:
+    - name: trpc.kb.v1.KnowledgeBaseService
+      ip: "${POD_IP}"
+      port: 19103
+      network: tcp
+      protocol: trpc
+      timeout: 15000
+
+plugins:
+  log:
+    default:
+      - writer: console
+        level: info
+  registry:
+    polarismesh:
+      register_self: true
+      heartbeat_interval: 3000
+      protocol: grpc
+      address_list: "${POLARIS_ADDR}"
+      service:
+        - name: trpc.kb.v1.KnowledgeBaseService
+          namespace: Development
+          token: "polaris_token"
+          weight: 100

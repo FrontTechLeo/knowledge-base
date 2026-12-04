@@ -1,0 +1,79 @@
+kind: pipeline
+type: docker
+name: knowledge-base-ci-cd
+
+trigger:
+  branch:
+    - main
+  event:
+    - push
+
+steps:
+  - name: go-test
+    image: golang:1.24-alpine
+    environment:
+      GOTOOLCHAIN: auto
+      GOPROXY: https://goproxy.cn,direct
+    commands:
+      - go test -v ./...
+
+  - name: web-test
+    image: node:22-alpine
+    commands:
+      - cd web
+      - npm install --registry=https://registry.npmmirror.com
+      - npm test
+      - npm run build
+
+  - name: build-kb-service
+    image: plugins/docker
+    settings:
+      registry: 192.168.137.240:5000
+      repo: 192.168.137.240:5000/kb/kb-service
+      dockerfile: services/kb-service/Dockerfile
+      tags:
+        - latest
+        - ${DRONE_COMMIT_SHA}
+      insecure: true
+
+  - name: build-kb-gateway
+    image: plugins/docker
+    settings:
+      registry: 192.168.137.240:5000
+      repo: 192.168.137.240:5000/kb/kb-gateway
+      dockerfile: services/kb-gateway/Dockerfile
+      tags:
+        - latest
+        - ${DRONE_COMMIT_SHA}
+      insecure: true
+
+  - name: build-kb-web
+    image: plugins/docker
+    settings:
+      registry: 192.168.137.240:5000
+      repo: 192.168.137.240:5000/kb/kb-web
+      dockerfile: web/Dockerfile
+      tags:
+        - latest
+        - ${DRONE_COMMIT_SHA}
+      insecure: true
+
+  - name: deploy-compose
+    image: docker:27-cli
+    volumes:
+      - name: dockersock
+        path: /var/run/docker.sock
+    environment:
+      IMAGE_REGISTRY: 192.168.137.240:5000
+      IMAGE_TAG: ${DRONE_COMMIT_SHA}
+      GITEA_CONTENT_REPO_URL:
+        from_secret: gitea_content_repo_url
+    commands:
+      - docker compose -p knowledge-base -f deploy/docker-compose.yml up -d --remove-orphans
+      - sleep 8
+      - wget -qO- http://kb-web/healthz || true
+
+volumes:
+  - name: dockersock
+    host:
+      path: /var/run/docker.sock

@@ -1,0 +1,834 @@
+package gitrepo
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
+)
+
+var (
+	ErrInvalidPath = errors.New("invalid repository relative path")
+	ErrNotFound    = errors.New("file not found in repository")
+)
+
+// Repo manages the Git Single Source of Truth (SSOT) workspace.
+type Repo struct {
+	dir        string
+	remoteURL  string
+	rdb        *redis.Client
+	localMu    sync.Mutex
+	pushMu     sync.Mutex
+	onPushDone func(ctx context.Context, sha, status, detail string)
+}
+
+// FileEntry describes a file on disk inside the Git repository.
+type FileEntry struct {
+	RelPath    string
+	Content    []byte
+	SizeBytes  int64
+	SHA256     string
+	Executable bool
+	ModTime    time.Time
+}
+
+// CommitInfo describes a Git commit entry.
+type CommitInfo struct {
+	SHA      string
+	ShortSHA string
+	Author   string
+	Date     string
+	Message  string
+	Tags     []string
+}
+
+// DiffResult contains unified diff and old/new file contents.
+type DiffResult struct {
+	Diff       string
+	OldContent string
+	NewContent string
+	FromSHA    string
+	ToSHA      string
+}
+
+// New creates a Repo manager and ensures the Git directory is initialized with starter content if empty.
+func New(dir string, remoteURL string, rdb *redis.Client) (*Repo, error) {
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	r := &Repo{
+		dir:       absDir,
+		remoteURL: strings.TrimSpace(remoteURL),
+		rdb:       rdb,
+	}
+	if err := r.initIfNeeded(context.Background()); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// SetPushCallback registers an optional callback invoked after async remote push completes.
+func (r *Repo) SetPushCallback(fn func(ctx context.Context, sha, status, detail string)) {
+	r.onPushDone = fn
+}
+
+// Dir returns the absolute path of the Git workspace.
+func (r *Repo) Dir() string {
+	return r.dir
+}
+
+// SanitizeRelPath validates and normalizes a repository-relative path.
+func SanitizeRelPath(p string) (string, error) {
+	p = strings.TrimSpace(strings.ReplaceAll(p, "\\", "/"))
+	p = strings.TrimPrefix(p, "/")
+	if p == "" {
+		return "", ErrInvalidPath
+	}
+	clean := filepath.ToSlash(filepath.Clean(p))
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || strings.Contains(clean, "/../") {
+		return "", ErrInvalidPath
+	}
+	parts := strings.Split(clean, "/")
+	for _, seg := range parts {
+		if seg == "" || seg == ".git" || seg == "." || seg == ".." {
+			return "", ErrInvalidPath
+		}
+	}
+	return clean, nil
+}
+
+// ClassifyPath derives kind (skill|kb), scope (personal|external|knowledge), and slug from a normalized path.
+func ClassifyPath(relPath string) (kind string, scope string, slug string, ok bool) {
+	parts := strings.Split(relPath, "/")
+	if len(parts) >= 4 && parts[0] == "skills" && (parts[1] == "personal" || parts[1] == "external") {
+		return "skill", parts[1], parts[2], true
+	}
+	if len(parts) >= 2 && parts[0] == "knowledge" && strings.HasSuffix(relPath, ".md") {
+		s := strings.TrimPrefix(relPath, "knowledge/")
+		s = strings.TrimSuffix(s, ".md")
+		return "kb", "knowledge", s, true
+	}
+	return "", "", "", false
+}
+
+func (r *Repo) withWriteLock(ctx context.Context, fn func() error) error {
+	r.localMu.Lock()
+	defer r.localMu.Unlock()
+
+	if r.rdb != nil {
+		lockKey := "kb:git:write_lock"
+		lockVal := uuid.NewString()
+		deadline := time.Now().Add(15 * time.Second)
+		acquired := false
+		for time.Now().Before(deadline) {
+			ok, err := r.rdb.SetNX(ctx, lockKey, lockVal, 30*time.Second).Result()
+			if err != nil {
+				// Fallback to local mutex if Redis is temporarily unreachable.
+				break
+			}
+			if ok {
+				acquired = true
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(60 * time.Millisecond):
+			}
+		}
+		if acquired {
+			defer func() {
+				_, _ = r.rdb.Eval(context.Background(), `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end`, []string{lockKey}, lockVal).Result()
+			}()
+		}
+	}
+	return fn()
+}
+
+func (r *Repo) initIfNeeded(ctx context.Context) error {
+	if err := os.MkdirAll(r.dir, 0o755); err != nil {
+		return err
+	}
+	gitDir := filepath.Join(r.dir, ".git")
+	if _, err := os.Stat(gitDir); os.IsNotExist(err) {
+		if _, err := r.runGit(ctx, "init", "-b", "main"); err != nil {
+			// Fallback for older git init
+			if _, err2 := r.runGit(ctx, "init"); err2 != nil {
+				return err2
+			}
+			_, _ = r.runGit(ctx, "checkout", "-B", "main")
+		}
+	}
+	_, _ = r.runGit(ctx, "config", "user.name", "KB Bot")
+	_, _ = r.runGit(ctx, "config", "user.email", "kb-bot@localhost")
+
+	if r.remoteURL != "" {
+		existing, err := r.runGit(ctx, "remote", "get-url", "origin")
+		if err != nil {
+			_, _ = r.runGit(ctx, "remote", "add", "origin", r.remoteURL)
+		} else if strings.TrimSpace(existing) != r.remoteURL {
+			_, _ = r.runGit(ctx, "remote", "set-url", "origin", r.remoteURL)
+		}
+	}
+
+	// Check if repo has any commits yet.
+	if _, err := r.runGit(ctx, "rev-parse", "--verify", "HEAD"); err != nil {
+		if err := r.seedStarterContent(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *Repo) seedStarterContent(ctx context.Context) error {
+	starters := []struct {
+		path       string
+		content    string
+		executable bool
+	}{
+		{
+			path: "knowledge/getting-started/welcome.md",
+			content: `---
+title: Knowledge Base & Skill Hub 总览
+tags: [architecture, getting-started, mcp]
+summary: 本地知识库与多端 Agent Skill 统一管理平台快速入门指南，支持 Codex、Antigravity 与 DeepSeek Harness。
+---
+
+# Knowledge Base & Skill Hub 总览
+
+欢迎使用基于 **trpc-go + Polaris + MySQL 8.0 + Git SSOT + MinIO** 构建的 AI 原生知识库与 Skill 管理平台。
+
+## 核心架构
+
+` + "```mermaid" + `
+flowchart LR
+  Agents["Codex / Antigravity / DSH"] -->|"Streamable HTTP (/api/mcp)"| GW["kb-gateway (:18180)"]
+  Agents -->|"kb-sync CLI"| Bundle["/api/skills/bundle.tar.gz"]
+  Web["Web IDE (:3800)"] --> GW
+  GW -->|"tRPC + Polaris"| Svc["kb-service (:19103)"]
+  Svc --> Git["Git SSOT + Gitea"]
+  Svc --> MySQL["MySQL 8.0 ngram"]
+  Svc --> MinIO["MinIO S3"]
+` + "```" + `
+
+## 核心特性
+
+1. **Git 作为单一事实来源（SSOT）**：每次保存自动生成 Git Commit，支持 Diff 对比、SemVer Tag 与一键回滚。
+2. **多端 Skill 分发**：支持 ` + "`delivery: local`" + `（通过 ` + "`kb-sync`" + ` 同步到本地 ` + "`~/.agents/skills`" + ` 与 ` + "`~/.gemini/config/skills`" + `）与 ` + "`delivery: mcp-only`" + `（按需通过 MCP 拉取，不占初始上下文）。
+3. **Agent 读写闭环**：Agent 可通过 ` + "`kb_tree`" + `、` + "`kb_search`" + `、` + "`kb_read`" + ` 渐进检索，并在排查完毕后调用 ` + "`kb_upsert`" + ` 回写复盘文档。
+`,
+		},
+		{
+			path: "knowledge/guides/agent-integration.md",
+			content: `---
+title: 三端 Agent 接入与联调指南
+tags: [codex, antigravity, deepseek-harness, mcp]
+summary: 说明如何在 Codex、Antigravity (agy) 与 DeepSeek Harness (dsh) 中接入本平台 MCP 与本地 Skill 同步。
+---
+
+# 三端 Agent 接入与联调指南
+
+## 1. Remote MCP (Streamable HTTP)
+
+平台在 ` + "`http://127.0.0.1:3800/api/mcp`" + ` 暴露标准 Streamable HTTP MCP 端点，内置 6 个工具：
+
+- ` + "`skill_search`" + `：按关键词或标签发现 Skill 摘要
+- ` + "`skill_read`" + `：读取 ` + "`SKILL.md`" + ` 或 ` + "`scripts/`" + `、` + "`references/`" + ` 附属文件
+- ` + "`kb_tree`" + `：浏览知识库分层目录树与一句话摘要
+- ` + "`kb_search`" + `：基于 MySQL 8.0 ` + "`ngram`" + ` 的中英文混合检索
+- ` + "`kb_read`" + `：读取知识库全文或指定 Markdown 章节
+- ` + "`kb_upsert`" + `：新建或更新知识库文档并自动 Git Commit
+
+## 2. 本地静态 Skill 同步
+
+执行 ` + "`kb-sync`" + ` 可将所有 ` + "`delivery: local`" + ` 的 Skill 平铺同步到 ` + "`~/.agents/skills/`" + ` 并软链至 ` + "`~/.gemini/config/skills/`" + `。
+`,
+		},
+		{
+			path: "skills/personal/kb-quickstart/SKILL.md",
+			content: `---
+name: kb-quickstart
+description: Use this skill when onboarding a developer or verifying that local skill syncing works across Codex, Antigravity, and DeepSeek Harness.
+delivery: local
+tags:
+  - quickstart
+  - onboarding
+---
+
+# KB Quickstart
+
+Use this skill to verify local bundle execution and reference lookup.
+
+## Steps
+
+1. Run the bundled greeting script: [hello.sh](./scripts/hello.sh)
+2. Consult [usage.md](./references/usage.md) for local sync verification tips.
+`,
+		},
+		{
+			path:       "skills/personal/kb-quickstart/scripts/hello.sh",
+			executable: true,
+			content: `#!/usr/bin/env bash
+set -euo pipefail
+echo "Knowledge Base Skill Hub: local script execution OK ($(date -Iseconds))"
+`,
+		},
+		{
+			path: "skills/personal/kb-quickstart/references/usage.md",
+			content: `# KB Quickstart Reference
+
+- Local skills are synced into ` + "`~/.agents/skills/<slug>`" + ` and symlinked into ` + "`~/.gemini/config/skills/<slug>`" + `.
+- Skills marked with ` + "`delivery: mcp-only`" + ` remain remote and are fetched on demand via ` + "`skill_read`" + `.
+`,
+		},
+		{
+			path: "skills/personal/deep-research-notes/SKILL.md",
+			content: `---
+name: deep-research-notes
+description: Use this MCP-only skill when synthesizing long-tail research notes directly via skill_read without bloating local agent skill catalogs.
+delivery: mcp-only
+tags:
+  - research
+  - mcp-only
+---
+
+# Deep Research Notes (MCP-Only)
+
+This skill is intentionally configured with ` + "`delivery: mcp-only`" + ` so ` + "`kb-sync`" + ` skips writing it to local agent directories, while agents can discover it via ` + "`skill_search`" + ` and read it on demand via ` + "`skill_read`" + `.
+`,
+		},
+		{
+			path:    "skills-manifest.yaml",
+			content: "version: 1\nexternal_sources: []\n",
+		},
+	}
+
+	for _, item := range starters {
+		full := filepath.Join(r.dir, filepath.FromSlash(item.path))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o644)
+		if item.executable {
+			mode = 0o755
+		}
+		if err := os.WriteFile(full, []byte(item.content), mode); err != nil {
+			return err
+		}
+		if item.executable {
+			_ = os.Chmod(full, 0o755)
+		}
+	}
+	if _, err := r.runGit(ctx, "add", "-A"); err != nil {
+		return err
+	}
+	if _, err := r.runGit(ctx, "commit", "-m", "chore: initialize knowledge base starter content"); err != nil {
+		return err
+	}
+	r.triggerAsyncPush()
+	return nil
+}
+
+// WriteFile writes content to relPath, preserves executable bit if set, and creates a Git commit.
+func (r *Repo) WriteFile(ctx context.Context, relPath string, content []byte, executable bool, commitMsg string) (string, error) {
+	norm, err := SanitizeRelPath(relPath)
+	if err != nil {
+		return "", err
+	}
+	if commitMsg == "" {
+		commitMsg = "docs: update " + norm
+	}
+
+	var sha string
+	err = r.withWriteLock(ctx, func() error {
+		full := filepath.Join(r.dir, filepath.FromSlash(norm))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o644)
+		if executable {
+			mode = 0o755
+		}
+		if err := os.WriteFile(full, content, mode); err != nil {
+			return err
+		}
+		if executable {
+			_ = os.Chmod(full, 0o755)
+		} else if strings.HasSuffix(norm, ".sh") {
+			// Keep scripts usable if caller forgot executable flag? Only chmod 0644 unless requested.
+		}
+		if _, err := r.runGit(ctx, "add", "--", norm); err != nil {
+			return err
+		}
+		// Check if there are staged changes; if none, return current HEAD SHA cleanly.
+		if _, err := r.runGit(ctx, "diff", "--cached", "--quiet"); err == nil {
+			head, errHead := r.HeadSHA(ctx)
+			if errHead == nil {
+				sha = head
+				return nil
+			}
+		}
+		if _, err := r.runGit(ctx, "commit", "-m", commitMsg); err != nil {
+			return err
+		}
+		head, err := r.HeadSHA(ctx)
+		if err != nil {
+			return err
+		}
+		sha = head
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	r.triggerAsyncPush()
+	return sha, nil
+}
+
+// WriteSkillBatch writes multiple files inside a skill folder in a single atomic commit.
+func (r *Repo) WriteSkillBatch(ctx context.Context, prefix string, files []FileEntry, commitMsg string) (string, error) {
+	normPrefix, err := SanitizeRelPath(prefix)
+	if err != nil {
+		return "", err
+	}
+	var sha string
+	err = r.withWriteLock(ctx, func() error {
+		targetDir := filepath.Join(r.dir, filepath.FromSlash(normPrefix))
+		if err := os.RemoveAll(targetDir); err != nil {
+			return err
+		}
+		for _, f := range files {
+			rel, err := SanitizeRelPath(f.RelPath)
+			if err != nil {
+				return err
+			}
+			full := filepath.Join(targetDir, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				return err
+			}
+			mode := fs.FileMode(0o644)
+			if f.Executable {
+				mode = 0o755
+			}
+			if err := os.WriteFile(full, f.Content, mode); err != nil {
+				return err
+			}
+			if f.Executable {
+				_ = os.Chmod(full, 0o755)
+			}
+		}
+		if _, err := r.runGit(ctx, "add", "-A", "--", normPrefix); err != nil {
+			return err
+		}
+		if _, err := r.runGit(ctx, "diff", "--cached", "--quiet"); err == nil {
+			head, errHead := r.HeadSHA(ctx)
+			if errHead == nil {
+				sha = head
+				return nil
+			}
+		}
+		if _, err := r.runGit(ctx, "commit", "-m", commitMsg); err != nil {
+			return err
+		}
+		head, err := r.HeadSHA(ctx)
+		if err != nil {
+			return err
+		}
+		sha = head
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	r.triggerAsyncPush()
+	return sha, nil
+}
+
+// DeletePath removes a file or directory and commits the deletion.
+func (r *Repo) DeletePath(ctx context.Context, relPath string, commitMsg string) (string, error) {
+	norm, err := SanitizeRelPath(relPath)
+	if err != nil {
+		return "", err
+	}
+	if commitMsg == "" {
+		commitMsg = "docs: remove " + norm
+	}
+	var sha string
+	err = r.withWriteLock(ctx, func() error {
+		full := filepath.Join(r.dir, filepath.FromSlash(norm))
+		if _, err := os.Stat(full); os.IsNotExist(err) {
+			return ErrNotFound
+		}
+		if err := os.RemoveAll(full); err != nil {
+			return err
+		}
+		if _, err := r.runGit(ctx, "add", "-A", "--", norm); err != nil {
+			return err
+		}
+		if _, err := r.runGit(ctx, "diff", "--cached", "--quiet"); err == nil {
+			head, errHead := r.HeadSHA(ctx)
+			if errHead == nil {
+				sha = head
+				return nil
+			}
+		}
+		if _, err := r.runGit(ctx, "commit", "-m", commitMsg); err != nil {
+			return err
+		}
+		head, err := r.HeadSHA(ctx)
+		if err != nil {
+			return err
+		}
+		sha = head
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	r.triggerAsyncPush()
+	return sha, nil
+}
+
+// ReadFile reads a file from the working tree.
+func (r *Repo) ReadFile(relPath string) (FileEntry, error) {
+	norm, err := SanitizeRelPath(relPath)
+	if err != nil {
+		return FileEntry{}, err
+	}
+	full := filepath.Join(r.dir, filepath.FromSlash(norm))
+	info, err := os.Stat(full)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return FileEntry{}, ErrNotFound
+		}
+		return FileEntry{}, err
+	}
+	if info.IsDir() {
+		return FileEntry{}, ErrInvalidPath
+	}
+	data, err := os.ReadFile(full)
+	if err != nil {
+		return FileEntry{}, err
+	}
+	sum := sha256.Sum256(data)
+	return FileEntry{
+		RelPath:    norm,
+		Content:    data,
+		SizeBytes:  info.Size(),
+		SHA256:     hex.EncodeToString(sum[:]),
+		Executable: info.Mode()&0o111 != 0,
+		ModTime:    info.ModTime(),
+	}, nil
+}
+
+// WalkPrefix lists all files under a repository prefix (or the entire repo if prefix is empty).
+func (r *Repo) WalkPrefix(prefix string) ([]FileEntry, error) {
+	root := r.dir
+	if prefix != "" {
+		norm, err := SanitizeRelPath(prefix)
+		if err != nil {
+			return nil, err
+		}
+		root = filepath.Join(r.dir, filepath.FromSlash(norm))
+	}
+	if _, err := os.Stat(root); os.IsNotExist(err) {
+		return nil, nil
+	}
+	var entries []FileEntry
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(r.dir, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		entries = append(entries, FileEntry{
+			RelPath:    rel,
+			Content:    data,
+			SizeBytes:  info.Size(),
+			SHA256:     hex.EncodeToString(sum[:]),
+			Executable: info.Mode()&0o111 != 0,
+			ModTime:    info.ModTime(),
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		return entries[i].RelPath < entries[j].RelPath
+	})
+	return entries, nil
+}
+
+// HeadSHA returns the current HEAD commit hash.
+func (r *Repo) HeadSHA(ctx context.Context) (string, error) {
+	out, err := r.runGit(ctx, "rev-parse", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// ListHistory returns git log commits optionally filtered by path.
+func (r *Repo) ListHistory(ctx context.Context, relPath string, limit int) ([]CommitInfo, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	args := []string{"log", fmt.Sprintf("-n%d", limit), "--pretty=format:%H%x1f%h%x1f%an%x1f%aI%x1f%s%x1f%D"}
+	if relPath != "" {
+		norm, err := SanitizeRelPath(relPath)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--follow", "--", norm)
+	}
+	out, err := r.runGit(ctx, args...)
+	if err != nil {
+		return nil, err
+	}
+	var commits []CommitInfo
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		parts := strings.Split(line, "\x1f")
+		if len(parts) < 5 {
+			continue
+		}
+		var tags []string
+		if len(parts) >= 6 && parts[5] != "" {
+			for _, ref := range strings.Split(parts[5], ",") {
+				ref = strings.TrimSpace(ref)
+				if strings.HasPrefix(ref, "tag: ") {
+					tags = append(tags, strings.TrimPrefix(ref, "tag: "))
+				}
+			}
+		}
+		commits = append(commits, CommitInfo{
+			SHA:      parts[0],
+			ShortSHA: parts[1],
+			Author:   parts[2],
+			Date:     parts[3],
+			Message:  parts[4],
+			Tags:     tags,
+		})
+	}
+	return commits, nil
+}
+
+// GetDiff returns the unified diff and old/new content for a file between two SHAs (or commit vs its parent).
+func (r *Repo) GetDiff(ctx context.Context, relPath string, fromSHA string, toSHA string) (DiffResult, error) {
+	norm, err := SanitizeRelPath(relPath)
+	if err != nil {
+		return DiffResult{}, err
+	}
+	if toSHA == "" {
+		toSHA = "HEAD"
+	}
+	if fromSHA == "" {
+		fromSHA = toSHA + "~1"
+	}
+
+	newContent, _ := r.showFileAt(ctx, toSHA, norm)
+	oldContent, errOld := r.showFileAt(ctx, fromSHA, norm)
+	var diffOut string
+	if errOld != nil {
+		// Commit may be initial commit where parent doesn't exist
+		diffOut, _ = r.runGit(ctx, "show", "--format=", toSHA, "--", norm)
+	} else {
+		diffOut, _ = r.runGit(ctx, "diff", fromSHA, toSHA, "--", norm)
+	}
+	return DiffResult{
+		Diff:       diffOut,
+		OldContent: oldContent,
+		NewContent: newContent,
+		FromSHA:    fromSHA,
+		ToSHA:      toSHA,
+	}, nil
+}
+
+func (r *Repo) showFileAt(ctx context.Context, sha string, normPath string) (string, error) {
+	if !isValidRef(sha) {
+		return "", errors.New("invalid git ref")
+	}
+	out, err := r.runGit(ctx, "show", fmt.Sprintf("%s:%s", sha, normPath))
+	if err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
+// Rollback restores relPath to targetSHA and creates a new commit.
+func (r *Repo) Rollback(ctx context.Context, relPath string, targetSHA string) (string, []byte, error) {
+	norm, err := SanitizeRelPath(relPath)
+	if err != nil {
+		return "", nil, err
+	}
+	if !isValidRef(targetSHA) {
+		return "", nil, errors.New("invalid git sha")
+	}
+	var content []byte
+	var newSHA string
+	err = r.withWriteLock(ctx, func() error {
+		oldStr, err := r.showFileAt(ctx, targetSHA, norm)
+		if err != nil {
+			return fmt.Errorf("file %s not found at %s: %w", norm, targetSHA, err)
+		}
+		content = []byte(oldStr)
+		full := filepath.Join(r.dir, filepath.FromSlash(norm))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(full, content, 0o644); err != nil {
+			return err
+		}
+		if _, err := r.runGit(ctx, "add", "--", norm); err != nil {
+			return err
+		}
+		short := targetSHA
+		if len(short) > 8 {
+			short = short[:8]
+		}
+		msg := fmt.Sprintf("revert: rollback %s to %s", norm, short)
+		if _, err := r.runGit(ctx, "diff", "--cached", "--quiet"); err == nil {
+			head, errHead := r.HeadSHA(ctx)
+			if errHead == nil {
+				newSHA = head
+				return nil
+			}
+		}
+		if _, err := r.runGit(ctx, "commit", "-m", msg); err != nil {
+			return err
+		}
+		head, err := r.HeadSHA(ctx)
+		if err != nil {
+			return err
+		}
+		newSHA = head
+		return nil
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	r.triggerAsyncPush()
+	return newSHA, content, nil
+}
+
+// CreateTag creates an annotated Git tag at current HEAD and pushes tags asynchronously.
+func (r *Repo) CreateTag(ctx context.Context, tagName string, message string) (string, error) {
+	if !isValidTagName(tagName) {
+		return "", fmt.Errorf("invalid tag name %q", tagName)
+	}
+	if message == "" {
+		message = "Release " + tagName
+	}
+	var head string
+	err := r.withWriteLock(ctx, func() error {
+		if _, err := r.runGit(ctx, "tag", "-a", tagName, "-m", message); err != nil {
+			return err
+		}
+		var err error
+		head, err = r.HeadSHA(ctx)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	r.triggerAsyncPush()
+	return head, nil
+}
+
+// ListTagsForPrefix returns tags matching a prefix (e.g., "skill/kb-quickstart/").
+func (r *Repo) ListTagsForPrefix(ctx context.Context, prefix string) ([]string, error) {
+	out, err := r.runGit(ctx, "tag", "-l", prefix+"*", "--sort=-creatordate")
+	if err != nil {
+		return nil, err
+	}
+	var tags []string
+	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+		l = strings.TrimSpace(l)
+		if l != "" {
+			tags = append(tags, l)
+		}
+	}
+	return tags, nil
+}
+
+func (r *Repo) triggerAsyncPush() {
+	if r.remoteURL == "" {
+		return
+	}
+	go func() {
+		r.pushMu.Lock()
+		defer r.pushMu.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		head, _ := r.HeadSHA(ctx)
+		out, err := r.runGit(ctx, "push", "-u", "origin", "main", "--tags")
+		if r.onPushDone != nil {
+			if err != nil {
+				r.onPushDone(ctx, head, "error", fmt.Sprintf("%v: %s", err, out))
+			} else {
+				r.onPushDone(ctx, head, "ok", "pushed main and tags to Gitea")
+			}
+		}
+	}()
+}
+
+func (r *Repo) runGit(ctx context.Context, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = r.dir
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return stdout.String(), fmt.Errorf("git %s failed: %w (%s)", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	}
+	return stdout.String(), nil
+}
+
+func isValidRef(ref string) bool {
+	if ref == "" || strings.HasPrefix(ref, "-") || strings.ContainsAny(ref, " \t\n\r;") {
+		return false
+	}
+	return true
+}
+
+func isValidTagName(tag string) bool {
+	if tag == "" || strings.HasPrefix(tag, "-") || strings.ContainsAny(tag, " \t\n\r;~^:?*[\\") || strings.Contains(tag, "..") {
+		return false
+	}
+	return true
+}
