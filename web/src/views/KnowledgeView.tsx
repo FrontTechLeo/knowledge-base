@@ -28,6 +28,40 @@ interface KnowledgeViewProps {
   notify: (msg: string) => void;
 }
 
+export function deriveKnowledgeFolder(path?: string): string {
+  if (!path || !path.trim()) return 'notes';
+  const clean = path.trim().replace(/^\/+/, '').replace(/^knowledge\/?/, '');
+  if (!clean) return 'notes';
+  const slashIdx = clean.lastIndexOf('/');
+  if (slashIdx === -1) return '';
+  return clean.slice(0, slashIdx);
+}
+
+export function buildDefaultDocPath(folder?: string, filename = 'my-doc.md'): string {
+  const cleanFolder = (folder || '')
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/^knowledge\/?/, '')
+    .replace(/^\/+|\/+$/g, '');
+  const cleanFile = filename.trim().replace(/^\/+/, '') || 'my-doc.md';
+  return cleanFolder ? `${cleanFolder}/${cleanFile}` : cleanFile;
+}
+
+function collectFolders(nodes: TreeNode[]): string[] {
+  const set = new Set<string>();
+  const walk = (items: TreeNode[]) => {
+    for (const n of items) {
+      if (n.node_type === 'dir') {
+        const rel = n.path === 'knowledge' ? '' : n.path.replace(/^\/+/, '').replace(/^knowledge\/?/, '').replace(/\/+$/, '');
+        if (rel) set.add(rel);
+        if (n.children) walk(n.children);
+      }
+    }
+  };
+  walk(nodes);
+  return Array.from(set).sort();
+}
+
 export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   user,
   selectedPath,
@@ -43,9 +77,10 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   const [savedContent, setSavedContent] = useState<string>('');
   const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>(user ? 'split' : 'preview');
   const [saving, setSaving] = useState(false);
+  const [activeFolder, setActiveFolder] = useState<string | null>(() => deriveKnowledgeFolder(selectedPath));
 
   const [newDocOpen, setNewDocOpen] = useState(false);
-  const [newDocPath, setNewDocPath] = useState('notes/my-doc.md');
+  const [newDocPath, setNewDocPath] = useState(() => buildDefaultDocPath(deriveKnowledgeFolder(selectedPath)));
   const [newDocTitle, setNewDocTitle] = useState('');
   const [newDocVis, setNewDocVis] = useState<'private' | 'public'>('private');
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -94,6 +129,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
 
   useEffect(() => {
     if (!selectedPath || !selectedPath.startsWith('knowledge/')) return;
+    setActiveFolder(deriveKnowledgeFolder(selectedPath));
     api
       .getDocument(selectedPath)
       .then((res) => {
@@ -147,13 +183,29 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
     }
   };
 
+  const existingFolders = useMemo(() => collectFolders(treeNodes), [treeNodes]);
+
+  const openNewDocModal = (folderOverride?: string) => {
+    const targetFolder =
+      folderOverride !== undefined
+        ? folderOverride
+        : activeFolder !== null
+          ? activeFolder
+          : deriveKnowledgeFolder(selectedPath || doc?.path);
+    setNewDocPath(buildDefaultDocPath(targetFolder));
+    setNewDocTitle('');
+    setNewDocOpen(true);
+  };
+
   const handleCreateDoc = async (e: React.FormEvent) => {
     e.preventDefault();
     let rel = newDocPath.trim().replace(/^\/+/, '');
     if (!rel.startsWith('knowledge/')) rel = 'knowledge/' + rel;
     if (!rel.endsWith('.md')) rel += '.md';
     const title = newDocTitle.trim() || rel.split('/').pop()?.replace(/\.md$/, '') || 'Untitled';
-    const body = `---\ntitle: ${title}\ntags: [notes]\nvisibility: ${newDocVis}\nsummary: ${title}\n---\n\n# ${title}\n\n在这里撰写面向 Agent 的结构化知识文档。\n`;
+    const relUnderKB = rel.replace(/^knowledge\//, '');
+    const firstSegment = relUnderKB.includes('/') ? relUnderKB.split('/')[0] : 'notes';
+    const body = `---\ntitle: ${title}\ntags: [${firstSegment}]\nvisibility: ${newDocVis}\nsummary: ${title}\n---\n\n# ${title}\n\n在这里撰写面向 Agent 的结构化知识文档。\n`;
     try {
       await api.upsertDocument(rel, body, `docs: create ${rel}`, newDocVis);
       setNewDocOpen(false);
@@ -191,20 +243,32 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
   const renderTree = (nodes: TreeNode[], depth = 0): React.ReactNode => {
     return nodes.map((n) => {
       if (n.node_type === 'dir') {
+        const dirRel = n.path === 'knowledge' ? '' : n.path.replace(/^\/+/, '').replace(/^knowledge\/?/, '').replace(/\/+$/, '');
+        const isActiveDir = activeFolder === dirRel;
         return (
           <div key={n.path} style={{ marginLeft: `${depth * 10}px` }}>
             <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 8px',
-                fontSize: '12px',
-                fontWeight: 600,
-                color: 'var(--text-secondary)',
-              }}
+              className={`tree-dir-row ${isActiveDir ? 'active' : ''}`}
+              onClick={() => setActiveFolder(dirRel)}
+              title={dirRel ? `当前目录：knowledge/${dirRel}` : '根目录：knowledge/'}
             >
-              <Folder size={13} /> {n.name}
+              <span style={{ display: 'flex', alignItems: 'center', gap: '6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <Folder size={13} /> {n.name}
+              </span>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="tree-dir-add"
+                  data-folder-add={dirRel || 'root'}
+                  title="在此文件夹下新建文档"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openNewDocModal(dirRel);
+                  }}
+                >
+                  <Plus size={12} />
+                </button>
+              )}
             </div>
             {n.children && renderTree(n.children, depth + 1)}
           </div>
@@ -240,7 +304,7 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
             <BookOpen size={14} /> Knowledge Base
           </span>
           {canEdit && (
-            <button type="button" className="btn btn-icon" onClick={() => setNewDocOpen(true)} title="新建文档">
+            <button type="button" className="btn btn-icon" onClick={() => openNewDocModal()} title="新建文档">
               <Plus size={14} />
             </button>
           )}
@@ -399,6 +463,29 @@ export const KnowledgeView: React.FC<KnowledgeViewProps> = ({
               value={newDocPath}
               onChange={(e) => setNewDocPath(e.target.value)}
             />
+            {existingFolders.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+                <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>当前目录快捷切换：</span>
+                {existingFolders.map((folder) => {
+                  const trimmed = newDocPath.trim().replace(/^\/+/, '').replace(/^knowledge\/?/, '');
+                  const curDir = trimmed.includes('/') ? trimmed.slice(0, trimmed.lastIndexOf('/')) : '';
+                  const isMatch = curDir === folder;
+                  return (
+                    <button
+                      key={folder}
+                      type="button"
+                      className={`folder-chip ${isMatch ? 'active' : ''}`}
+                      onClick={() => {
+                        const filename = trimmed.split('/').pop() || 'my-doc.md';
+                        setNewDocPath(buildDefaultDocPath(folder, filename));
+                      }}
+                    >
+                      <Folder size={11} /> {folder}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div>
             <label style={{ display: 'block', marginBottom: '4px', fontSize: '12.5px', fontWeight: 600 }}>

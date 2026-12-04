@@ -405,6 +405,79 @@ dialog.kb-dialog::backdrop {
   font-weight: 600;
 }
 
+.tree-dir-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tree-dir-row:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tree-dir-row.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tree-dir-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0.72;
+}
+
+.tree-dir-row:hover .tree-dir-add,
+.tree-dir-row.active .tree-dir-add {
+  opacity: 1;
+}
+
+.tree-dir-add:hover {
+  background: var(--bg-surface);
+  color: var(--accent);
+}
+
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.folder-chip:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.folder-chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* Markdown & Mermaid rendering */
 .markdown-body {
   color: var(--text-primary);

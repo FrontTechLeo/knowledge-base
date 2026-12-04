@@ -215,14 +215,25 @@ codex mcp list
 
 ---
 
-## 四、常用内置 MCP 工具速查
+## 四、常用内置 MCP 工具速查（共 14 个读写工具）
 
+### 知识库工具
 * ''kb_tree(path?, depth?)''：浏览知识库与 Skill 分层目录树与一句话摘要
 * ''kb_search(query, top_k?, domain?)''：基于 MySQL 8.0 ''ngram'' 的中英文混合检索
 * ''kb_read(path, section?)''：读取完整知识库文档或指定章节
-* ''kb_upsert(path, content, commit_message?)''：回写复盘文档并自动生成 Git Commit（需 ''editor''/''admin'' 且 Token 含 ''read_write''）
-* ''skill_search(query, tag?, scope?)''：发现可用 Skill 摘要
-* ''skill_read(slug, file?)''：按需读取 ''SKILL.md'' 或附属脚本/参考文件
+* ''kb_upsert(path, content, visibility?, commit_message?)''：创建或更新知识文档并生成 Git Commit（需 ''editor''/''admin'' + ''read_write''）
+* ''kb_delete(path, commit_message?)''：删除指定 ''.md'' 知识文档（需 ''editor''/''admin'' + ''read_write''）
+* ''kb_set_visibility(path?, slug?, scope?, visibility)''：切换知识文档或 Skill 的 ''public'' / ''private'' 可见性
+
+### Skill 读写与版本管理（支持 Agent 直接维护 Skill）
+* ''skill_search(query?, tag?, scope?)''：发现可用 Skill 摘要
+* ''skill_list_files(slug, scope?)''：列出 Skill 目录树下全部文件元数据（含大小、二进制标识、可执行位）
+* ''skill_read(slug, file?, scope?, include_base64?)''：读取 ''SKILL.md''、''scripts/''、''references/'' 或按需读取 <=2MB 二进制 Base64
+* ''skill_upsert(slug, content, scope?, visibility?, files?, commit_message?)''：创建或更新 Skill（可同时批量提交附属脚本/参考/二进制文件，''editor''/''admin'' + ''read_write''）
+* ''skill_upsert_file(slug, rel_path, content?, content_base64?, scope?, executable?, is_binary?, content_type?, commit_message?)''：新增或更新 Skill 内单个文本/脚本/二进制文件
+* ''skill_delete_file(slug, rel_path, scope?, commit_message?)''：删除 Skill 内单个附属文件（''SKILL.md'' 除外）
+* ''skill_delete(slug, scope?, commit_message?)''：删除整个 Skill 目录与索引
+* ''skill_tag(slug, version, scope?, message?)''：为 Skill 打 Git 版本 Tag（如 ''v1.0.0''）
 
 ---
 
