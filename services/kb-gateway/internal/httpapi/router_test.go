@@ -163,12 +163,31 @@ func TestSkillBundleTarballAndCLIInstallScript(t *testing.T) {
 		t.Fatalf("unexpected tar payload: %q", string(data))
 	}
 
-	// CLI install script check
+	// CLI install script check (Linux / macOS / Git Bash)
 	reqCLI := httptest.NewRequest(http.MethodGet, "/api/cli/install.sh", nil)
 	reqCLI.Host = "192.168.137.240:3800"
 	recCLI := httptest.NewRecorder()
 	h.ServeHTTP(recCLI, reqCLI)
-	if recCLI.Code != http.StatusOK || !strings.Contains(recCLI.Body.String(), `BASE_URL="http://192.168.137.240:3800"`) || !strings.Contains(recCLI.Body.String(), `/api/cli/${BIN_NAME}`) {
+	if recCLI.Code != http.StatusOK ||
+		!strings.Contains(recCLI.Body.String(), `BASE_URL="http://192.168.137.240:3800"`) ||
+		!strings.Contains(recCLI.Body.String(), `/api/cli/${BIN_NAME}`) ||
+		!strings.Contains(recCLI.Body.String(), `mingw*|msys*|cygwin*`) {
 		t.Fatalf("unexpected install.sh output: code=%d body=%s", recCLI.Code, recCLI.Body.String())
+	}
+
+	// Windows PowerShell installer check
+	reqPS1 := httptest.NewRequest(http.MethodGet, "/api/cli/install.ps1", nil)
+	reqPS1.Host = "192.168.137.240:3800"
+	recPS1 := httptest.NewRecorder()
+	h.ServeHTTP(recPS1, reqPS1)
+	if recPS1.Code != http.StatusOK ||
+		!strings.Contains(recPS1.Body.String(), `$BaseUrl = "http://192.168.137.240:3800"`) ||
+		!strings.Contains(recPS1.Body.String(), `kb-sync-windows-`) ||
+		!strings.Contains(recPS1.Body.String(), `Invoke-WebRequest`) {
+		t.Fatalf("unexpected install.ps1 output: code=%d body=%s", recPS1.Code, recPS1.Body.String())
+	}
+
+	if !allowedCLIBinaries["kb-sync-windows-amd64.exe"] || !allowedCLIBinaries["kb-sync-windows-arm64.exe"] {
+		t.Fatalf("expected windows amd64 & arm64 CLI binaries to be allowed")
 	}
 }

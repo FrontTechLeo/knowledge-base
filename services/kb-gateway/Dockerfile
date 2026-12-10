@@ -18,7 +18,8 @@ RUN mkdir -p /app/cli-bin && \
     CGO_ENABLED=0 GOOS=linux   GOARCH=arm64 go build -ldflags="-s -w" -o /app/cli-bin/kb-sync-linux-arm64       ./cli/kb-sync && \
     CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go build -ldflags="-s -w" -o /app/cli-bin/kb-sync-darwin-amd64      ./cli/kb-sync && \
     CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -ldflags="-s -w" -o /app/cli-bin/kb-sync-darwin-arm64      ./cli/kb-sync && \
-    CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o /app/cli-bin/kb-sync-windows-amd64.exe ./cli/kb-sync
+    CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o /app/cli-bin/kb-sync-windows-amd64.exe ./cli/kb-sync && \
+    CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -ldflags="-s -w" -o /app/cli-bin/kb-sync-windows-arm64.exe ./cli/kb-sync
 
 FROM alpine:latest
 

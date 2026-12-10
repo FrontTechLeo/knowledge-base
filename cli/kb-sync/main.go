@@ -255,6 +255,9 @@ func homeDir() string {
 	if h, err := os.UserHomeDir(); err == nil && h != "" {
 		return h
 	}
+	if h := os.Getenv("USERPROFILE"); h != "" {
+		return h
+	}
 	return os.Getenv("HOME")
 }
 

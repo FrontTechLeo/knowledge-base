@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
   AlertTriangle,
@@ -13,6 +14,7 @@ import {
   UserCog,
   Users,
   Wrench,
+  X,
 } from 'lucide-react';
 import { api, KBDocument, UserInfo } from './api/client';
 import { GitDrawer } from './components/GitDrawer';
@@ -69,7 +71,12 @@ export const App: React.FC = () => {
   const [gitDrawerOpen, setGitDrawerOpen] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [refreshSignal, setRefreshSignal] = useState<number>(0);
-  const [toast, setToast] = useState<string>('');
+  const [toastState, setToastState] = useState<{ message: string; id: number } | null>(null);
+  const [toastHost, setToastHost] = useState<HTMLElement | null>(null);
+  const toastRegionRef = useRef<HTMLDivElement>(null);
+  const toastRef = useRef<HTMLDivElement>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const toastHoverRef = useRef<boolean>(false);
   const [isDark, setIsDark] = useState<boolean>(() => getEffectiveScheme() === 'dark');
 
   const [user, setUser] = useState<UserInfo | null>(null);
@@ -162,15 +169,74 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToastState(null);
+  }, []);
+
+  const scheduleToastDismiss = useCallback((ms = 3500) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    if (toastHoverRef.current) return;
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastState(null);
+      toastTimerRef.current = null;
+    }, ms);
+  }, []);
+
   const notify = useCallback((msg: string) => {
-    setToast(msg);
+    const openDialogs = document.querySelectorAll('dialog[open]');
+    const activeDialog = openDialogs.length > 0 ? (openDialogs[openDialogs.length - 1] as HTMLElement) : null;
+    setToastHost(activeDialog || toastRegionRef.current);
+    setToastState({ message: msg, id: Date.now() + Math.random() });
   }, []);
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(''), 3500);
-    return () => clearTimeout(t);
-  }, [toast]);
+    const syncHostOnClose = () => {
+      const openDialogs = document.querySelectorAll('dialog[open]');
+      setToastHost(openDialogs.length > 0 ? (openDialogs[openDialogs.length - 1] as HTMLElement) : toastRegionRef.current);
+    };
+    document.addEventListener('close', syncHostOnClose, true);
+    return () => document.removeEventListener('close', syncHostOnClose, true);
+  }, []);
+
+  useEffect(() => {
+    const el = toastRef.current as (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+    if (!toastState) {
+      if (el && typeof el.hidePopover === 'function') {
+        try {
+          if (el.matches(':popover-open')) {
+            el.hidePopover();
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+    if (el && typeof el.showPopover === 'function') {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover();
+        }
+        el.showPopover();
+      } catch {
+        // Fallback to fixed z-index CSS via .toast-open
+      }
+    }
+    scheduleToastDismiss(3500);
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
+  }, [toastState, toastHost, scheduleToastDismiss]);
 
   const loadAuth = useCallback(async () => {
     try {
@@ -644,11 +710,44 @@ export const App: React.FC = () => {
         onConfirmLogoutDiscardAll={() => void performLogout(true)}
       />
 
-      {toast && (
-        <div className="toast-banner" role="status" aria-live="polite">
-          {toast}
-        </div>
-      )}
+      <div ref={toastRegionRef} role="region" aria-label="系统通知">
+        {(() => {
+          const portalTarget = toastHost && toastHost.isConnected ? toastHost : toastRegionRef.current;
+          const banner = (
+            <div
+              ref={toastRef}
+              className={`toast-banner ${toastState ? 'toast-open' : ''}`}
+              role="status"
+              aria-live="polite"
+              onMouseEnter={() => {
+                toastHoverRef.current = true;
+                if (toastTimerRef.current) {
+                  window.clearTimeout(toastTimerRef.current);
+                  toastTimerRef.current = null;
+                }
+              }}
+              onMouseLeave={() => {
+                toastHoverRef.current = false;
+                if (toastState) scheduleToastDismiss(1800);
+              }}
+              {...({ popover: 'manual' } as Record<string, string>)}
+            >
+              <span>{toastState?.message || ''}</span>
+              {toastState && (
+                <button
+                  type="button"
+                  className="toast-close"
+                  onClick={dismissToast}
+                  aria-label="关闭通知"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          );
+          return portalTarget ? createPortal(banner, portalTarget) : banner;
+        })()}
+      </div>
     </div>
   );
 };

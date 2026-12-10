@@ -121,4 +121,19 @@ describe('Knowledge Base Web IDE config & tree builder', () => {
     expect(formatPageTitle([skillDraft])).toBe('● [未保存: scripts/collect.ps1] Knowledge Base & Skill Hub');
     expect(formatPageTitle([kbDraft, skillDraft])).toBe('● (2 个未保存) Knowledge Base & Skill Hub');
   });
+
+  it('uses top-layer popover toast, dialog-safe clipboard fallback, and Windows install.ps1 snippet', () => {
+    const appSrc = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf-8');
+    const tokensModalSrc = readFileSync(resolve(process.cwd(), 'src/components/TokensModal.tsx'), 'utf-8');
+    const opsSrc = readFileSync(resolve(process.cwd(), 'src/views/OpsView.tsx'), 'utf-8');
+    const clipboardSrc = readFileSync(resolve(process.cwd(), 'src/utils/clipboard.ts'), 'utf-8');
+
+    expect(appSrc).toContain("popover: 'manual'");
+    expect(appSrc).toContain('showPopover()');
+    expect(tokensModalSrc).toContain('copyTextToClipboard');
+    expect(tokensModalSrc).not.toContain('navigator.clipboard?.writeText');
+    expect(opsSrc).toContain('copyTextToClipboard');
+    expect(opsSrc).toContain('/api/cli/install.ps1');
+    expect(clipboardSrc).toContain("dialog[open]");
+  });
 });

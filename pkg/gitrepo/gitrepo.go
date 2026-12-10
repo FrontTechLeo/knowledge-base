@@ -124,9 +124,17 @@ summary: 详解 Remote MCP 与 kb-sync CLI 的分工、一键安装方式、公�
 * **Antigravity 软链目录**：''~/.gemini/config/skills/<slug>/''（**Antigravity ''agy''** 全局扫描）
 * 同时自动跳过 ''delivery: mcp-only'' 的长尾 Skill，避免撑爆 Agent 初始提示词上下文预算；且通过 ''.kb-managed.json'' 精准跟踪托管条目，**不会删除你手工安装的其他 Skill**。
 
-### 1.1 一键安装 ''kb-sync''（Linux / macOS）
+### 1.1 一键安装 ''kb-sync''（Windows / Linux / macOS）
 
-在终端执行（会自动识别系统架构并安装至 ''~/.local/bin/kb-sync''）：
+**Windows（PowerShell 一键安装）**：会自动识别 ''amd64'' / ''arm64'' 架构、下载 ''kb-sync.exe'' 至 ''$HOME\.local\bin\kb-sync.exe'' 并自动写入用户 ''PATH''：
+
+~~~powershell
+irm http://192.168.137.240:3800/api/cli/install.ps1 | iex
+~~~
+
+> 如果在 Windows 上使用 **Git Bash / MSYS2**，也可以直接执行下方 ''install.sh''，脚本同样会自动识别并安装 ''kb-sync.exe''。
+
+**Linux / macOS（Shell 一键安装）**：会自动识别系统架构并安装至 ''~/.local/bin/kb-sync''：
 
 ~~~bash
 curl -fsSL http://192.168.137.240:3800/api/cli/install.sh | sh
@@ -143,10 +151,12 @@ kb-sync --url http://192.168.137.240:3800 --dry-run
 # 2. 公开模式（免凭证，仅拉取 visibility: public 的本地 Skill）
 kb-sync --url http://192.168.137.240:3800
 
-# 3. 私有模式（传入个人 PAT Token，同时拉取公开 + 团队私有 Skill）
+# 3. 私有模式（Linux/macOS/Git Bash）
 export KB_AUTH_TOKEN="kb_pat_你的个人Token"
 kb-sync --url http://192.168.137.240:3800
-# 或显式传参：
+# Windows PowerShell 写法：
+# $env:KB_AUTH_TOKEN = "kb_pat_你的个人Token"; kb-sync --url http://192.168.137.240:3800
+# 或显式传参（全平台通用）：
 kb-sync --url http://192.168.137.240:3800 --token "kb_pat_你的个人Token"
 ~~~
 
@@ -159,8 +169,11 @@ kb-sync --url http://192.168.137.240:3800 --token "kb_pat_你的个人Token"
 3. 复制生成的 ''kb_pat_...'' Token（仅在创建时显示一次）并写入本地环境变量：
 
 ~~~bash
-# 建议写入 ~/.bashrc 或 ~/.zshrc
+# Linux / macOS（建议写入 ~/.bashrc 或 ~/.zshrc）
 export KB_AUTH_TOKEN="kb_pat_你的个人Token"
+
+# Windows PowerShell（当前会话生效，或通过 [Environment]::SetEnvironmentVariable 持久化）
+$env:KB_AUTH_TOKEN = "kb_pat_你的个人Token"
 ~~~
 
 ---

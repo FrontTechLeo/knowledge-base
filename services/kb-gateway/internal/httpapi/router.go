@@ -37,6 +37,7 @@ var allowedCLIBinaries = map[string]bool{
 	"kb-sync-darwin-amd64":      true,
 	"kb-sync-darwin-arm64":      true,
 	"kb-sync-windows-amd64.exe": true,
+	"kb-sync-windows-arm64.exe": true,
 }
 
 // Server exposes REST APIs, Skill bundle endpoints, CLI installer, and Streamable HTTP MCP handler.
@@ -84,6 +85,7 @@ func (s *Server) Handler() http.Handler {
 
 	// Self-hosted kb-sync CLI distribution (public)
 	mux.HandleFunc("GET /api/cli/install.sh", s.handleCLIInstallScript)
+	mux.HandleFunc("GET /api/cli/install.ps1", s.handleCLIInstallPS1)
 	mux.HandleFunc("GET /api/cli/{binary}", s.handleCLIDownload)
 
 	// MCP Streamable HTTP endpoint (resolves Bearer token -> publicOnly or full access)
@@ -1200,21 +1202,24 @@ case "$ARCH" in
   *) echo "Unsupported CPU architecture: $ARCH" >&2; exit 1 ;;
 esac
 
+EXT=""
 case "$OS" in
   linux|darwin) ;;
-  *) echo "Unsupported OS: $OS" >&2; exit 1 ;;
+  mingw*|msys*|cygwin*) OS="windows"; EXT=".exe" ;;
+  *) echo "Unsupported OS: $OS (on Windows PowerShell, use: irm ${BASE_URL}/api/cli/install.ps1 | iex)" >&2; exit 1 ;;
 esac
 
-BIN_NAME="kb-sync-${OS}-${ARCH}"
+BIN_NAME="kb-sync-${OS}-${ARCH}${EXT}"
 INSTALL_DIR="${HOME}/.local/bin"
 mkdir -p "$INSTALL_DIR"
+TARGET="${INSTALL_DIR}/kb-sync${EXT}"
 
 echo "Downloading ${BASE_URL}/api/cli/${BIN_NAME} ..."
-curl -fsSL "${BASE_URL}/api/cli/${BIN_NAME}" -o "${INSTALL_DIR}/kb-sync"
-chmod +x "${INSTALL_DIR}/kb-sync"
+curl -fsSL "${BASE_URL}/api/cli/${BIN_NAME}" -o "${TARGET}"
+chmod +x "${TARGET}" 2>/dev/null || true
 
 echo ""
-echo "Installed kb-sync to ${INSTALL_DIR}/kb-sync"
+echo "Installed kb-sync to ${TARGET}"
 case ":${PATH}:" in
   *":${INSTALL_DIR}:"*) ;;
   *) echo "Tip: add ~/.local/bin to PATH -> export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
@@ -1226,6 +1231,59 @@ echo "  Public + Private:    kb-sync --url ${BASE_URL} --token <kb_pat_...>"
 `, baseURL)
 
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte(script))
+}
+
+func (s *Server) handleCLIInstallPS1(w http.ResponseWriter, r *http.Request) {
+	baseURL := sanitizeBaseURL(r)
+	script := fmt.Sprintf(`$ErrorActionPreference = 'Stop'
+
+$BaseUrl = "%s"
+$Arch = ""
+try {
+  $osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+  if ($osArch -eq "X64") { $Arch = "amd64" }
+  elseif ($osArch -eq "Arm64") { $Arch = "arm64" }
+} catch {}
+
+if (-not $Arch) {
+  $proc = "$($env:PROCESSOR_ARCHITECTURE)".ToUpperInvariant()
+  if ($proc -eq "AMD64" -or $proc -eq "X86_64") { $Arch = "amd64" }
+  elseif ($proc -eq "ARM64") { $Arch = "arm64" }
+  else { throw "Unsupported Windows CPU architecture: $proc" }
+}
+
+$BinName = "kb-sync-windows-$Arch.exe"
+$InstallDir = Join-Path $HOME ".local\bin"
+New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+$Target = Join-Path $InstallDir "kb-sync.exe"
+
+Write-Host "Downloading $BaseUrl/api/cli/$BinName ..."
+Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/api/cli/$BinName" -OutFile $Target
+
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+$pathParts = @()
+if ($userPath) { $pathParts = $userPath -split ';' | Where-Object { $_ -ne '' } }
+if ($pathParts -notcontains $InstallDir) {
+  $newUserPath = (@($userPath, $InstallDir) | Where-Object { $_ -and $_.Trim() -ne '' }) -join ';'
+  [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
+  Write-Host "Added $InstallDir to User PATH."
+}
+if (($env:Path -split ';') -notcontains $InstallDir) {
+  $env:Path = "$InstallDir;$env:Path"
+}
+
+Write-Host ""
+Write-Host "Installed kb-sync to $Target"
+Write-Host ""
+Write-Host "Quick usage (PowerShell):"
+Write-Host "  Public skills only:  kb-sync --url $BaseUrl"
+Write-Host "  Public + Private:    kb-sync --url $BaseUrl --token <kb_pat_...>"
+Write-Host ('  Or set env var:      $env:KB_AUTH_TOKEN = "kb_pat_..."; kb-sync --url ' + $BaseUrl)
+`, baseURL)
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(script))
 }

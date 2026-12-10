@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Activity, CheckCircle2, Copy, RefreshCw, Server, Terminal, XCircle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Activity, Check, CheckCircle2, Copy, RefreshCw, Server, Terminal, XCircle } from 'lucide-react';
 import { api, AuditLog, SystemStatus, UserInfo } from '../api/client';
+import { copyTextToClipboard } from '../utils/clipboard';
 
 interface OpsViewProps {
   user: UserInfo | null;
@@ -11,6 +12,8 @@ export const OpsView: React.FC<OpsViewProps> = ({ user, notify }) => {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [audits, setAudits] = useState<AuditLog[]>([]);
   const [reindexing, setReindexing] = useState(false);
+  const [copiedName, setCopiedName] = useState<string>('');
+  const copyTimerRef = useRef<number | null>(null);
 
   const isAdmin = user?.role === 'admin';
 
@@ -31,6 +34,9 @@ export const OpsView: React.FC<OpsViewProps> = ({ user, notify }) => {
 
   useEffect(() => {
     void load();
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
@@ -47,9 +53,16 @@ export const OpsView: React.FC<OpsViewProps> = ({ user, notify }) => {
     }
   };
 
-  const copySnippet = (label: string, text: string) => {
-    void navigator.clipboard?.writeText(text);
-    notify(`已复制 ${label} 配置`);
+  const copySnippet = async (label: string, text: string) => {
+    const ok = await copyTextToClipboard(text);
+    if (ok) {
+      setCopiedName(label);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedName(''), 2000);
+      notify(`已复制 ${label} 配置`);
+    } else {
+      notify(`复制 ${label} 失败，请手动选中文本复制`);
+    }
   };
 
   const origin = window.location.origin;
@@ -57,12 +70,12 @@ export const OpsView: React.FC<OpsViewProps> = ({ user, notify }) => {
 
   const snippets = [
     {
-      name: '1. 一键安装本地同步工具 kb-sync',
-      code: `curl -fsSL ${origin}/api/cli/install.sh | sh`,
+      name: '1. 一键安装本地同步工具 kb-sync（Windows / Linux / macOS）',
+      code: `# Windows PowerShell（自动写入用户 PATH）：\nirm ${origin}/api/cli/install.ps1 | iex\n\n# Linux / macOS / Windows Git Bash：\ncurl -fsSL ${origin}/api/cli/install.sh | sh`,
     },
     {
       name: '2. 使用 kb-sync 同步 Skill（公开免密 / 私有需 Token）',
-      code: `# 仅拉取公开 Skill：\nkb-sync --url ${origin}\n\n# 拉取公开 + 团队私有 Skill：\nkb-sync --url ${origin} --token kb_pat_你的Token`,
+      code: `# 仅拉取公开 Skill：\nkb-sync --url ${origin}\n\n# 拉取公开 + 团队私有 Skill（全平台通用）：\nkb-sync --url ${origin} --token kb_pat_你的Token\n\n# Windows PowerShell 环境变量写法：\n$env:KB_AUTH_TOKEN = "kb_pat_你的Token"; kb-sync --url ${origin}`,
     },
     {
       name: '3. Codex CLI (Streamable HTTP MCP)',
@@ -173,9 +186,10 @@ export const OpsView: React.FC<OpsViewProps> = ({ user, notify }) => {
                     type="button"
                     className="btn"
                     style={{ padding: '2px 7px', fontSize: '11px' }}
-                    onClick={() => copySnippet(item.name, item.code)}
+                    onClick={() => void copySnippet(item.name, item.code)}
                   >
-                    <Copy size={11} /> 复制
+                    {copiedName === item.name ? <Check size={11} /> : <Copy size={11} />}{' '}
+                    {copiedName === item.name ? '已复制' : '复制'}
                   </button>
                 </div>
                 <pre style={{ margin: 0, fontSize: '12px', fontFamily: 'var(--font-mono)', overflowX: 'auto' }}>

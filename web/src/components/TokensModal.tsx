@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { api, APITokenInfo, UserInfo } from '../api/client';
+import { copyTextToClipboard } from '../utils/clipboard';
 import { ModalDialog } from './ModalDialog';
 
 interface TokensModalProps {
@@ -17,6 +18,8 @@ export const TokensModal: React.FC<TokensModalProps> = ({ open, onClose, user, n
   const [expiresDays, setExpiresDays] = useState<number>(90);
   const [createdPlaintext, setCreatedPlaintext] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
 
   const load = async () => {
     if (!user) return;
@@ -31,9 +34,16 @@ export const TokensModal: React.FC<TokensModalProps> = ({ open, onClose, user, n
   useEffect(() => {
     if (open && user) {
       setCreatedPlaintext('');
+      setCopied(false);
       setScopes(user.role === 'viewer' ? 'read' : 'read_write');
       void load();
     }
+    return () => {
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, user?.id]);
 
@@ -44,6 +54,7 @@ export const TokensModal: React.FC<TokensModalProps> = ({ open, onClose, user, n
     try {
       const res = await api.createToken(name.trim() || 'agent-cli-token', scopes, expiresDays);
       setCreatedPlaintext(res.plaintext_token);
+      setCopied(false);
       setName('');
       notify('已生成个人访问 Token（仅展示一次，请妥善保存）');
       await load();
@@ -129,19 +140,28 @@ export const TokensModal: React.FC<TokensModalProps> = ({ open, onClose, user, n
               <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--ok)' }}>
                 新 Token 已生成（关闭弹窗后将无法再次查看完整明文）：
               </div>
-              <code style={{ fontSize: '12.5px', wordBreak: 'break-all', fontFamily: 'var(--font-mono)' }}>
+              <code style={{ fontSize: '12.5px', wordBreak: 'break-all', fontFamily: 'var(--font-mono)', userSelect: 'all' }}>
                 {createdPlaintext}
               </code>
             </div>
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => {
-                void navigator.clipboard?.writeText(createdPlaintext);
-                notify('已复制 Token');
+              data-testid="copy-token-btn"
+              onClick={async (e) => {
+                const dialogEl = e.currentTarget.closest('dialog') as HTMLElement | null;
+                const ok = await copyTextToClipboard(createdPlaintext, dialogEl);
+                if (ok) {
+                  setCopied(true);
+                  if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+                  copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+                  notify('已复制 Token 到剪贴板');
+                } else {
+                  notify('复制失败，请手动选中上方 Token 进行复制');
+                }
               }}
             >
-              <Copy size={13} /> 复制
+              {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? '已复制' : '复制'}
             </button>
           </div>
         )}
