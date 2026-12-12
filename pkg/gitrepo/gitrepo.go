@@ -129,7 +129,7 @@ summary: 详解 Remote MCP 与 kb-sync CLI 的分工、一键安装方式、公�
 **Windows（PowerShell 一键安装）**：会自动识别 ''amd64'' / ''arm64'' 架构、下载 ''kb-sync.exe'' 至 ''$HOME\.local\bin\kb-sync.exe'' 并自动写入用户 ''PATH''：
 
 ~~~powershell
-irm http://192.168.137.240:3800/api/cli/install.ps1 | iex
+irm http://127.0.0.1:3800/api/cli/install.ps1 | iex
 ~~~
 
 > 如果在 Windows 上使用 **Git Bash / MSYS2**，也可以直接执行下方 ''install.sh''，脚本同样会自动识别并安装 ''kb-sync.exe''。
@@ -137,7 +137,7 @@ irm http://192.168.137.240:3800/api/cli/install.ps1 | iex
 **Linux / macOS（Shell 一键安装）**：会自动识别系统架构并安装至 ''~/.local/bin/kb-sync''：
 
 ~~~bash
-curl -fsSL http://192.168.137.240:3800/api/cli/install.sh | sh
+curl -fsSL http://127.0.0.1:3800/api/cli/install.sh | sh
 ~~~
 
 > 如果 ''~/.local/bin'' 尚未加入 ''PATH''，请在 ''~/.bashrc'' 或 ''~/.zshrc'' 中追加：''export PATH="$HOME/.local/bin:$PATH"''。
@@ -146,10 +146,10 @@ curl -fsSL http://192.168.137.240:3800/api/cli/install.sh | sh
 
 ~~~bash
 # 1. 仅预览可同步清单（不写入磁盘）
-kb-sync --url http://192.168.137.240:3800 --dry-run
+kb-sync --url http://127.0.0.1:3800 --dry-run
 
 # 2. 公开模式（免凭证，仅拉取 visibility: public 的本地 Skill）
-kb-sync --url http://192.168.137.240:3800
+kb-sync --url http://127.0.0.1:3800
 
 # 3. 私有模式（Linux/macOS/Git Bash）
 export KB_AUTH_TOKEN="kb_pat_你的个人Token"

@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: services/kb-service/Dockerfile
-    image: ${IMAGE_REGISTRY:-192.168.137.240:5000}/kb/kb-service:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-127.0.0.1:5000}/kb/kb-service:${IMAGE_TAG:-latest}
     container_name: kb-service
     restart: unless-stopped
     environment:
@@ -24,7 +24,7 @@ services:
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:-admin123}
       MAX_GIT_BINARY_BYTES: ${MAX_GIT_BINARY_BYTES:-2097152}
       GITEA_CONTENT_REPO_URL: ${GITEA_CONTENT_REPO_URL:-}
-      GITEA_WEB_BASE_URL: ${GITEA_WEB_BASE_URL:-http://192.168.137.240:3000/gitea_admin/kb-content}
+      GITEA_WEB_BASE_URL: ${GITEA_WEB_BASE_URL:-http://127.0.0.1:3000/gitea_admin/kb-content}
     volumes:
       - kb_repo_data:/app/data/repo
     networks:
@@ -40,7 +40,7 @@ services:
     build:
       context: ..
       dockerfile: services/kb-gateway/Dockerfile
-    image: ${IMAGE_REGISTRY:-192.168.137.240:5000}/kb/kb-gateway:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-127.0.0.1:5000}/kb/kb-gateway:${IMAGE_TAG:-latest}
     container_name: kb-gateway
     restart: unless-stopped
     depends_on:
@@ -74,7 +74,7 @@ services:
     build:
       context: ..
       dockerfile: web/Dockerfile
-    image: ${IMAGE_REGISTRY:-192.168.137.240:5000}/kb/kb-web:${IMAGE_TAG:-latest}
+    image: ${IMAGE_REGISTRY:-127.0.0.1:5000}/kb/kb-web:${IMAGE_TAG:-latest}
     container_name: kb-web
     restart: unless-stopped
     depends_on:

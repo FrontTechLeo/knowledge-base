@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kb-gateway
+  namespace: kb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kb-gateway
+  template:
+    metadata:
+      labels:
+        app: kb-gateway
+    spec:
+      containers:
+        - name: kb-gateway
+          image: ghcr.io/fronttechleo/knowledge-base/kb-gateway:latest
+          env:
+            - name: TZ
+              value: "Asia/Shanghai"
+            - name: HTTP_PORT
+              value: ":18180"
+            - name: METRICS_PORT
+              value: ":18190"
+            - name: POLARIS_ADDR
+              value: "polaris.infra.svc.cluster.local:8091"
+            - name: KB_SERVICE_TARGET
+              value: "polarismesh://trpc.kb.v1.KnowledgeBaseService"
+            - name: REDIS_ADDR
+              value: "redis.infra.svc.cluster.local:6379"
+            - name: REDIS_DB
+              value: "3"
+            - name: AUTH_MODE
+              value: "rbac"
+          ports:
+            - name: http
+              containerPort: 18180
+            - name: metrics
+              containerPort: 18190
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 18180
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 48Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kb-gateway
+  namespace: kb
+spec:
+  selector:
+    app: kb-gateway
+  ports:
+    - name: http
+      port: 18180
+      targetPort: 18180
+    - name: metrics
+      port: 18190
+      targetPort: 18190

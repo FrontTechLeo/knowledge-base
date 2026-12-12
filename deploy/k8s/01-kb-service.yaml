@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kb-repo-pvc
+  namespace: kb
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kb-service
+  namespace: kb
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kb-service
+  template:
+    metadata:
+      labels:
+        app: kb-service
+    spec:
+      containers:
+        - name: kb-service
+          image: ghcr.io/fronttechleo/knowledge-base/kb-service:latest
+          env:
+            - name: TZ
+              value: "Asia/Shanghai"
+            - name: KB_REPO_DIR
+              value: "/app/data/repo"
+            - name: POLARIS_ADDR
+              value: "polaris.infra.svc.cluster.local:8091"
+            - name: REDIS_ADDR
+              value: "redis.infra.svc.cluster.local:6379"
+            - name: REDIS_DB
+              value: "3"
+            - name: MYSQL_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: kb-secrets
+                  key: mysql-dsn
+            - name: INIT_ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: kb-secrets
+                  key: init-admin-user
+            - name: INIT_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kb-secrets
+                  key: init-admin-password
+          envFrom:
+            - secretRef:
+                name: kb-gcs-secret
+          ports:
+            - name: metrics
+              containerPort: 19193
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 19193
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          volumeMounts:
+            - name: kb-repo-data
+              mountPath: /app/data/repo
+      volumes:
+        - name: kb-repo-data
+          persistentVolumeClaim:
+            claimName: kb-repo-pvc

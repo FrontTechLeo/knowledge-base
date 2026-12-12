@@ -1322,7 +1322,7 @@ func sanitizeBaseURL(r *http.Request) string {
 		}
 	}
 	if clean.Len() == 0 {
-		return "http://192.168.137.240:3800"
+		return "http://127.0.0.1:3800"
 	}
 	return scheme + "://" + clean.String()
 }

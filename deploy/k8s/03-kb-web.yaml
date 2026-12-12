@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kb-web
+  namespace: kb
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kb-web
+  template:
+    metadata:
+      labels:
+        app: kb-web
+    spec:
+      containers:
+        - name: kb-web
+          image: ghcr.io/fronttechleo/knowledge-base/kb-web:latest
+          env:
+            - name: BACKEND_HOST
+              value: "kb-gateway.kb.svc.cluster.local"
+            - name: BACKEND_PORT
+              value: "18180"
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kb-web
+  namespace: kb
+spec:
+  selector:
+    app: kb-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
